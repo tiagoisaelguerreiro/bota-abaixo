@@ -74,7 +74,12 @@ function jogaDedos() {
     if (fase === 'gira') return escolhe(e.pointerId, true);
     if (fase === 'espera') { d.get(e.pointerId).remove(); d.delete(e.pointerId); arma(); }
   };
-  area.addEventListener('pointerup', sai); area.addEventListener('pointercancel', sai);
+  area.addEventListener('pointerup', sai);
+  area.addEventListener('pointercancel', e => {
+    if (fase === 'fim' || !d.has(e.pointerId)) return;
+    d.forEach(i => i.remove()); d.clear(); clearTimeout(temp); fase = 'espera';
+    msg.innerHTML = '<h2>O telemóvel largou os dedos</h2><p>Alguns só aceitam cinco ao mesmo tempo. Tentem outra vez.</p>';
+  });
   area.addEventListener('contextmenu', e => e.preventDefault());
   function gira() {
     fase = 'gira'; msg.innerHTML = '<h2>Quem levantar, perde</h2>';
@@ -93,7 +98,9 @@ function jogaDedos() {
     const sina = fugiu ? 'bebe' : um(['bebe', 'bebe', 'bebe', 'manda', 'manda', 'par', 'salvo']);
     const txt = { bebe: fugiu ? 'Fugiu, bebe!' : 'Este dedo bebe', manda: 'Este dedo manda beber', par: 'Este dedo arrasta alguém', salvo: 'Este dedo safou-se, bebem os outros' }[sina];
     area.classList.add('fim'); msg.innerHTML = `<h2>${txt}</h2>`;
-    area.insertAdjacentHTML('afterend', `<p><b>De quem é o dedo?</b></p><div class="fila meio" id="dono">${S.gente.map(p => chip(p)).join('')}</div>`);
+    // Os nomes só aparecem depois de toda a gente ver o dedo escolhido, porque encolhem a área.
+    depois(() => {
+      area.insertAdjacentHTML('afterend', `<p><b>De quem é o dedo?</b></p><div class="fila meio" id="dono">${S.gente.map(p => chip(p)).join('')}</div>`);
     $$('#dono [data-p]').forEach(b => b.onclick = () => {
       const p = S.gente[b.dataset.p], par = um(outros(p));
       resultado({
@@ -103,6 +110,7 @@ function jogaDedos() {
         salvo: { h: `${nomeDe(p)} safou-se`, bebem: outros(p).map(q => ({ p: q, l: 1 })) },
       }[sina]);
     });
+    }, 1600);
   }
 }
 
@@ -113,7 +121,7 @@ function jogaCego() {
     const p = ordem[i], meta = entre(.62, .92), vel = entre(.24, .36); let n = 0, pára, osc, ganho, deitou = false;
     // O interior do copo vai de y=34 a y=124 num desenho de 156 de altura que começa em -8.
     const y = 100 * (8 + 124 - meta * 90) / 156;
-    ecra(`<h1>${nomeDe(p)} serve</h1><p id="diz" role="status">Enche até à linha. A meio, o pano tapa tudo.</p>
+    ecra(`<h1>${nomeDe(p)} serve</h1><p id="diz" role="status">Enche até à linha. A meio, o pano tapa tudo.${S.som ? '' : ' Liga o som em cima, que ajuda.'}</p>
     <div class="serve">${copo({ ...jogo, cara: null, prop: null, nivel: 0 })}<div class="pano"></div><div class="meta" style="top:${y}%"></div></div>
     <button class="b g segura" id="serve">Segura para servir</button>`, { nivel: 10 });
     const liq = $('.serve .liq'), bt = $('#serve');
@@ -140,7 +148,13 @@ function jogaCego() {
         if (n > .4) $('.serve').classList.add('tapa');
         if (n >= 1) acaba();
       });
-    }, acaba);
+    }, e => {
+      if (deitou) return;
+      if (n >= .08 && e.type !== 'pointercancel' && e.type !== 'blur') return acaba();
+      // Toque curto ou chamada a meio: não conta, serve outra vez.
+      pára?.(); cala(); n = 0; liq.style.transform = 'translateY(90px)'; $('.serve').classList.remove('tapa');
+      bt.textContent = 'Segura para servir'; $('#diz').textContent = 'Essa não contou. Segura e enche até à linha.';
+    });
   };
   const acabou = () => classifica({ res: res.map(r => ({ p: r.p, v: r.erro })), menor: true, teto: 100, premio: v => v <= 3, fmt: v => v === 100 ? 'entornou' : v + '%' });
   vez();
@@ -149,13 +163,15 @@ function jogaCego() {
 /* ---------- Tanga ---------- */
 let temas = [];
 function jogaTanga() {
-  const p = rodaVez('tanga'), verdade = Math.random() < .5; if (!temas.length) temas = baralha(TEMAS); const tema = temas.pop();
-  passa(p, 'Só essa pessoa pode ver o próximo ecrã.', () => {
+  const p = rodaVez('tanga'); let verdade, tema;
+  const segredo = () => {
+    verdade = Math.random() < .5; if (!temas.length) temas = baralha(TEMAS); tema = temas.pop();
     ecra(`<h1>${nomeDe(p)}, segredo teu</h1><div class="papel segredo" id="seg"><p>Tapa o ecrã e segura no botão para ler.</p></div>
-    <button class="b g segura" id="ver">Segura para ver</button><button class="b cla" id="ja" disabled>Já decorei, começa a história</button>`);
-    segura($('#ver'), () => { $('#seg').innerHTML = `<p>${tema}</p><h2>${verdade ? 'Conta a verdade' : 'Inventa tudo'}</h2>`; $('#ja').disabled = false; }, () => { $('#seg').innerHTML = '<p>Segredo guardado.</p>'; });
-    carrega('#ja', conta1);
-  });
+    <button class="b g segura" id="ver">Segura para ver</button><button class="b cla" id="ja" disabled>Já decorei, começa a história</button><button class="b peq cla" id="outro" disabled>Não tenho história, outro tema</button>`);
+    segura($('#ver'), () => { $('#seg').innerHTML = `<p>${tema}</p><h2>${verdade ? 'Conta a verdade' : 'Inventa tudo'}</h2>`; $('#ja').disabled = $('#outro').disabled = false; }, () => { $('#seg').innerHTML = '<p>Segredo guardado.</p>'; });
+    carrega('#ja', conta1); carrega('#outro', segredo);
+  };
+  passa(p, 'Só essa pessoa pode ver o próximo ecrã.', segredo);
   function conta1() {
     ecra(`<p>${nomeDe(p)} conta à mesa:</p><h1>${tema}</h1><div class="boneco">${copo(jogo)}</div><div class="tempo"><i></i></div><p>45 segundos. Podem fazer perguntas e desconfiar de tudo.</p><button class="b g" id="vota">Votar já</button>`);
     let t = 45; const barra = $('.tempo i'); let ult = 6;
@@ -172,7 +188,7 @@ function jogaTanga() {
       const cairam = [...v].filter(([, x]) => x !== verdade).map(([q]) => q); cairam.length ? sons.mau() : sons.bom();
       resultado({
         h: verdade ? 'Era tudo verdade' : 'Era tanga!',
-        x: !cairam.length ? `Ninguém caiu. ${nomeDe(p)} paga.` : cairam.length === v.size ? `${nomeDe(p)} enganou a mesa toda e ainda manda beber.` : 'Quem se enganou, bebe.',
+        x: !cairam.length ? `Ninguém caiu. ${nomeDe(p)} paga.` : cairam.length === v.size ? `${nomeDe(p)} enganou a mesa toda${v.size > 1 ? ' e ainda manda beber' : ''}.` : 'Quem se enganou, bebe.',
         bebem: cairam.length ? cairam.map(q => ({ p: q, l: 1 })) : [{ p, l: 2 }], manda: cairam.length === v.size && v.size > 1 ? { p, l: 2 } : null,
       });
     });
@@ -210,14 +226,15 @@ function jogaPiri() {
 }
 
 /* ---------- Duelo ---------- */
-// Sorteia duas pessoas para jogos de um contra um.
-function escolhePar(luta) {
-  const [a, b] = baralha(S.gente);
+// Sorteia duas pessoas para jogos de um contra um. par: repete essas duas. evita: não repete esse par.
+function escolhePar(luta, par, evita = []) {
+  let [a, b] = par || baralha(S.gente);
+  while (evita.includes(a) && evita.includes(b)) [a, b] = baralha(S.gente);
   ecra(`<h1>${nomeDe(a)} contra ${nomeDe(b)}</h1><div class="boneco">${copo(jogo)}</div><p>Pousem o telemóvel entre os dois. ${nomeDe(a)} fica com a metade de cima, ${nomeDe(b)} com a de baixo. No computador: teclas A e L.</p><button class="b g" id="ja">Prontos</button>${S.gente.length > 2 ? '<button class="b cla" id="troca">Sortear outros</button>' : ''}`);
-  carrega('#ja', () => luta([a, b])); if ($('#troca')) carrega('#troca', () => escolhePar(luta));
+  carrega('#ja', () => luta([a, b], () => escolhePar(luta, [a, b]))); if ($('#troca')) carrega('#troca', () => escolhePar(luta, null, [a, b]));
 }
 function jogaDuelo() {
-  escolhePar(([a, b]) => {
+  escolhePar(([a, b], desforra) => {
     const pts = [0, 0]; let estado, ficha = 0;
     ecra(`<button><strong></strong><span></span></button><button><strong></strong><span></span></button>`, { cls: 'duelo', nivel: 0 });
     const lados = $$('.duelo button'), diz = (x, y = x) => [x, y].forEach((t, i) => $('strong', lados[i]).textContent = t);
@@ -237,7 +254,7 @@ function jogaDuelo() {
       const falsa = estado === 'espera', g = falsa ? 1 - i : i; estado = 'fim'; ficha++; pts[g]++;
       lados[g].className = 'sim'; lados[1 - g].className = 'nao'; falsa ? sons.mau() : sons.bom(); treme(60);
       const t = falsa ? ['Boa!', 'Cedo demais'] : ['Boa!', 'Tarde']; g === 0 ? diz(...t) : diz(t[1], t[0]); placar();
-      depois(() => pts[g] < 2 ? ronda() : (() => { const [v, d] = g ? [b, a] : [a, b]; resultado({ h: `${nomeDe(v)} ganhou o duelo`, x: `Ficou ${pts[g]} a ${pts[1 - g]}.`, bebem: [{ p: d, l: 2 }] }); })(), 1500);
+      depois(() => pts[g] < 2 ? ronda() : (() => { const [v, d] = g ? [b, a] : [a, b]; resultado({ h: `${nomeDe(v)} ganhou o duelo`, x: `Ficou ${pts[g]} a ${pts[1 - g]}.`, bebem: [{ p: d, l: 2 }], desforra }); })(), 1500);
     };
     lados.forEach((l, i) => l.addEventListener('pointerdown', e => { e.preventDefault(); toca(i); }));
     const tecla = e => { const i = ['a', 'l'].indexOf(e.key.toLowerCase()); if (i >= 0 && !e.repeat) toca(i); };
@@ -274,49 +291,54 @@ function jogaChefe() {
     if (!corre && seq.length) { corre = true; total = t = 4 + seq.length * 1.5; }
     if (pos < seq.length) { if (seq[pos] !== i) return perde(`Pediu ${BEBIDAS[i].n}, mas era ${BEBIDAS[seq[pos]].n}.`); pos++; return pinta(); }
     if (i === seq.at(-1)) { $('#diz').textContent = `${BEBIDAS[i].n} foi o último pedido. Escolhe outra bebida.`; return; }
-    seq.push(i); pos = 0; corre = false; barra.style.transform = ''; vez = (vez + 1) % ordem.length; pinta();
+    seq.push(i); pos = 0; corre = false; barra.style.transform = ''; vez = (vez + 1) % ordem.length; trava(600); pinta();
   });
   function perde(x) {
     if (fora) return; fora = true; corre = false; sons.mau(); const p = ordem[vez];
     $('#quem').textContent = 'Ó chefe, enganou-se!';
-    depois(() => resultado({ h: `${nomeDe(p)} trocou o pedido`, x: `${x} A mesa chegou aos ${seq.length} pedidos:`, extra: `<div class="pedido">${seq.map(i => BEBIDAS[i].svg).join('')}</div>`, bebem: [castigo(p)] }), 900);
+    depois(() => resultado({ h: `${nomeDe(p)} trocou o pedido`, x: `${x} A mesa chegou ${seq.length === 1 ? 'a 1 pedido' : `aos ${seq.length} pedidos`}:`, extra: `<div class="pedido">${seq.map(i => BEBIDAS[i].svg).join('')}</div>`, bebem: [castigo(p)] }), 900);
   }
 }
 
 /* ---------- Baralho Maldito ---------- */
-const CORTIPO = { Regra: ['#4a0716'], Maldição: ['#8b1fa0'], Votação: ['#1fa7d0', '#03202a'], Rapidinha: ['#ffd23f', '#2b0610'], Duelo: ['#b8571b'], Todos: ['#c8152f'], Desafio: ['#6aa51e', '#0f1c02'], Água: ['#5fd0ee', '#03202a'] };
+const CORTIPO = { Regra: ['#4a0716'], Maldição: ['#8b1fa0'], Votação: ['#1fa7d0', '#03202a'], Rapidinha: ['#ffd23f', '#2b0610'], Duelo: ['#b8571b'], Todos: ['#c8152f'], Desafio: ['#6aa51e', '#0f1c02'] };
 let monte = [];
 function jogaBaralho() {
+  // Votações e afins precisam de três pessoas.
+  const serve = c => S.gente.length > 2 || !(c.t === 'Votação' || c.m); monte = monte.filter(serve);
   let regras = [], n = 0;
   const tira = salta => {
     if (!salta) { regras.forEach(r => r.falta--); regras = regras.filter(r => r.falta > 0); n++; }
-    if (!monte.length) monte = baralha(CARTAS);
-    const c = !salta && n % 12 === 0 ? { t: 'Água', h: 'Pausa para água', x: 'Toda a gente bebe um copo de água antes da próxima carta.' } : monte.at(-1);
-    if (c.t !== 'Água') monte.pop();
+    if (!monte.length) monte = baralha(CARTAS.filter(serve));
+    const c = monte.pop();
     const { x, q, s: seg = PADRAO[c.t]?.x && !c.x ? PADRAO[c.t].s : 0 } = { ...PADRAO[c.t], s: undefined, ...c };
     const [a, b] = baralha(S.gente), poe = t => t.replace(/\{a\}/g, () => nomeDe(a)).replace(/\{b\}/g, () => nomeDe(b)), h = poe(c.h);
-    const velhas = [...regras]; if (c.r) regras.push({ h, x: poe(x), falta: c.r + 1, id: c });
+    const velhas = [...regras]; if (c.r) regras.push({ h, x: poe(x), falta: c.r + 1, d: c.d });
     const [cor, ci = '#fff'] = CORTIPO[c.t], linhas = [];
     ecra(`<article class="carta" style="--ct:${cor};--ci:${ci}"><header><b>${c.t}</b><small>${TIPOS[c.t]}</small></header><h2>${h}</h2><p>${poe(x)}</p>${c.e ? `<p class="ex">Exemplo: ${poe(c.e)}</p>` : ''}
     ${c.d ? `<div class="paga"><small>Bebe</small><b>${maiuscula(poe(q))}</b><small>${medidaNivel(c.d)}${c.r ? `. Vale durante ${c.r} cartas` : ''}</small></div>` : ''}</article>
     ${seg ? `<button class="b lim g" id="relogio">Ligar o relógio de ${seg} segundos</button>` : ''}
     <div class="fila meio"><button class="b" id="prox">Próxima carta</button>${c.d ? '<button class="b cla" id="salta">Trocar esta</button>' : ''}</div>
-    ${c.d ? `<p>Quem bebeu? Toca no nome para pôr na conta.</p><div class="fila meio">${S.gente.map(p => chip(p)).join('')}</div><div class="bebe"></div>` : ''}
-    ${velhas.length ? `<div class="activas"><b>Continuam a valer</b>${velhas.map(r => `<p><b>${r.h}: ${r.x}</b><span>${r.falta === 1 ? 'última' : `mais ${r.falta}`}</span></p>`).join('')}</div>` : ''}`, { nivel: 10 });
+    ${c.d || velhas.length ? `<div class="papel" id="quem"><p id="fonte" role="status"></p><div class="fila meio">${S.gente.map(p => chip(p)).join('')}</div></div><div class="bebe"></div>` : ''}
+    ${velhas.length ? `<div class="activas"><b>Continuam a valer</b>${velhas.map((r, i) => `<div><p><b>${r.h}: ${r.x}</b><span>${r.falta === 1 ? 'última carta' : `mais ${r.falta} cartas`}</span></p><button data-q="${i}">Quebrou</button></div>`).join('')}</div>` : ''}`, { nivel: 10 });
     viraCarta();
     if (seg) {
       const bt = $('#relogio'); let t = 0, ult, on = false;
       const pára = () => { on = false; bt.textContent = c.t === 'Rapidinha' ? 'Acabou o tempo! Recomeçar' : 'Conseguiu! Recomeçar'; c.t === 'Rapidinha' ? sons.mau() : sons.bom(); treme(200); };
       bt.onclick = () => { if (on && c.t !== 'Rapidinha') return; t = seg; ult = seg + 1; if (!on) { on = true; const stop = ciclo(dt => { t -= dt; const r = Math.ceil(t); if (t <= 0) { stop(); return pára(); } if (r !== ult) { ult = r; bt.textContent = c.t === 'Rapidinha' ? `${r}. Já disse, próxima pessoa` : `Faltam ${r} segundos`; if (r < 6) tom(600, .05); } }); } };
     }
-    const pinta = () => pintaLinhas(linhas, pinta);
-    $$('.cena [data-p]').forEach(k => k.onclick = () => {
-      const p = S.gente[k.dataset.p], i = linhas.findIndex(r => r.p === p);
-      if (i >= 0) { const [r] = linhas.splice(i, 1); if (r.bebeu) regista(p, r.d, -1); if (r.cumpriu) { p.castigos--; guarda(); } k.classList.remove('on'); sons.toque(); }
-      else { const d = dose(p, c.d); regista(p, d); linhas.push({ p, d, ok: `Bebeu ${medida(d)}.`, bebeu: true, volta: true }); k.classList.add('on'); sons.gole(); treme(30); }
-      pinta();
+    // O castigo vem da carta aberta ou, depois de tocar em "Quebrou", da regra antiga.
+    let fonte = c.d ? { d: c.d } : velhas[0];
+    const diz = () => { $('#fonte').innerHTML = fonte.h ? `Quem quebrou <b>${fonte.h}</b>? Bebe ${medidaNivel(fonte.d)}.` : 'Quem bebeu? Toca no nome para pôr na conta.'; };
+    const pinta = () => { pintaLinhas(linhas, pinta); $$('#quem [data-p]').forEach(k => { const on = linhas.some(r => r.p === S.gente[k.dataset.p]); k.classList.toggle('on', on); k.setAttribute('aria-pressed', on); }); };
+    if (fonte) diz();
+    $$('[data-q]').forEach(b => b.onclick = () => { fonte = velhas[b.dataset.q]; diz(); sons.toque(); $('#quem').scrollIntoView({ block: 'center', behavior: calmo ? 'auto' : 'smooth' }); });
+    $$('#quem [data-p]').forEach(k => k.onclick = () => {
+      const p = S.gente[k.dataset.p], d = dose(p, fonte.d); regista(p, d); linhas.push({ p, d, ok: `Bebeu ${medida(d)}.`, bebeu: true, solta: true });
+      if (c.d) { fonte = { d: c.d }; diz(); }
+      sons.gole(); treme(30); pinta();
     });
-    carrega('#prox', () => { if (c.t === 'Água') S.gente.forEach(p => p.agua++); if (n % 5 === 0) S.rondas++; guarda(); tira(); });
+    carrega('#prox', () => { if (n % 5 === 0) S.rondas++; guarda(); tira(); });
     if (c.d) carrega('#salta', () => { regras = velhas; tira(true); });
   };
   tira();
@@ -327,9 +349,9 @@ const JOGOS = [
   { id: 'rolha', grupo: 'Para a mesa toda', nome: 'A Rolha', frase: 'Agita, arrisca e passa antes que rebente', cor: '#f7b500', campo: '#ffe594', cara: 'medo', prop: 'rolha', joga: jogaRolha,
     como: ['Segura no botão para agitar a garrafa e ganhar pontos.', 'Larga quando te faltar a coragem e passa o telemóvel.', 'Se rebentar na tua mão, bebes. Quem mais arriscou sem rebentar manda alguém beber.'] },
   { id: 'dedos', grupo: 'Para a mesa toda', nome: 'Dedos na Mesa', frase: 'Todos tocam no ecrã, a sorte escolhe um', cor: '#ff4f82', campo: '#ffc2d3', cara: 'cima', prop: 'dedos', joga: jogaDedos,
-    como: ['Toda a gente pousa um dedo no ecrã ao mesmo tempo. Alguns telemóveis só aceitam cinco.', 'Aguentem quietos enquanto a sorte roda.', 'Quem levantar o dedo a meio perde logo.'] },
+    como: ['Toda a gente pousa um dedo no ecrã ao mesmo tempo. Alguns telemóveis só aceitam cinco.', 'Aguentem quietos enquanto a sorte roda.', 'O dedo escolhido pode beber, mandar beber, arrastar alguém ou safar-se. Quem levantar o dedo a meio perde logo.'] },
   { id: 'cego', grupo: 'Competição', pontua: true, nome: 'Barman Cego', frase: 'Serve até à linha com o copo tapado', cor: '#1fa7d0', campo: '#bcebf8', cara: 'venda', prop: 'cego', joga: jogaCego,
-    como: ['Segura para servir e larga quando o licor chegar à linha.', 'A meio do copo, um pano tapa tudo. Guia-te pelo som.', 'A pior mão bebe. Quem ficar a 3% ou menos manda beber.'] },
+    como: ['Segura para servir e larga quando o licor chegar à linha.', 'A meio do copo, um pano tapa tudo. Guia-te pelo som.', 'A pior mão bebe. A melhor manda beber, se ficar a 3% ou menos e sem empate.'] },
   { id: 'tanga', grupo: 'Para a mesa toda', nome: 'Tanga', frase: 'Conta uma história, a mesa que adivinhe', cor: '#8b4fd0', campo: '#dfcdf7', cara: 'tanga', prop: 'tanga', joga: jogaTanga,
     como: ['O telemóvel diz-te em segredo se contas a verdade ou se inventas.', 'Tens 45 segundos para convencer a mesa.', 'Quem votar mal bebe. Se ninguém cair, bebes tu.'] },
   { id: 'piri', grupo: 'Para a mesa toda', nome: 'Piri-Piri', frase: 'Um copo está armadilhado e alguém sabe', cor: '#e8321f', campo: '#ffbfa8', cara: 'mau', prop: 'piri', joga: jogaPiri,
@@ -339,7 +361,7 @@ const JOGOS = [
   { id: 'chefe', grupo: 'Competição', nome: 'Ó Chefe!', frase: 'Decora os pedidos e junta mais um', cor: '#6aa51e', campo: '#d5edac', cara: 'chefe', prop: 'chefe', joga: jogaChefe,
     como: ['Repete todos os pedidos pela ordem certa e junta um teu, diferente do último.', 'Olha bem para o que os outros carregam: ninguém te vai lembrar.', 'Quem se enganar ou ficar sem tempo bebe. Quanto mais pedidos a mesa aguentar, menor é o castigo.'] },
   { id: 'baralho', grupo: 'Jogos de cartas', nome: 'Baralho Maldito', frase: 'Regras, maldições e votações sem fim', cor: '#8c1030', campo: '#f3b3bd', cara: 'bruxo', prop: 'baralho', joga: jogaBaralho,
-    como: ['Tira uma carta e lê-a em voz alta. Diz sempre o que fazer e quem bebe.', 'As regras e maldições continuam a valer durante várias cartas e ficam escritas em baixo.', 'Toca no nome de quem bebeu. Quem não quiser beber troca por um desafio.'] },
+    como: ['Tira uma carta e lê-a em voz alta. Diz sempre o que fazer e quem bebe.', 'As regras e maldições continuam a valer durante várias cartas e ficam escritas em baixo.', 'Toca no nome de quem bebeu. Se foi por uma regra antiga, toca primeiro em “Quebrou”. Quem não quiser beber troca por um desafio.'] },
   { id: 'eletrico', grupo: 'Jogos de cartas', nome: 'Elétrico 28', frase: 'Quanto mais longe fores, menos bebes', cor: '#ffcf1f', campo: '#cfe8fb', cara: 'feliz', prop: 'eletrico', joga: jogaEletrico,
     como: ['Começas numa paragem que vale um castigo grande. Adivinha a próxima carta para subir.', 'Quanto mais longe fores, menor é a consequência. Na última paragem és tu que mandas beber.', 'Se falhares, desces uma paragem, para uma pior. Podes sair quando quiseres e ficas com a consequência dessa paragem.', 'Tens seis bilhetes, um por tentativa. O ás vale 1, e carta igual conta como falhar.'] },
   { id: 'derby', grupo: 'Jogos de cartas', nome: 'Corrida de Ases', frase: 'Apostem num cavalo e gritem por ele', cor: '#2f9e5b', campo: '#c6ecd3', cara: 'feliz', prop: 'derby', joga: jogaDerby,
@@ -359,6 +381,6 @@ const JOGOS = [
 ];
 
 const CAMP = { nome: 'Campeonato', cor: '#f2b705', campo: '#ffeeb0', cara: 'feliz', prop: 'coroa', joga: campeonato,
-  como: ['Quatro provas sorteadas, jogadas por toda a gente, uma pessoa de cada vez.', 'Em cada prova ganhas um ponto por cada adversário que ficar atrás de ti.', 'Só se bebe no fim: o último lugar leva o castigo grande e quem ganhar manda beber.'] };
+  como: ['Duas a quatro provas sorteadas, conforme o tamanho da mesa. Jogam todos, uma pessoa de cada vez.', 'Em cada prova ganhas um ponto por cada adversário que ficar atrás de ti.', 'O último de cada prova bebe um gole. No fim, o último lugar leva o castigo grande e quem ganhar manda beber.'] };
 
 S.gente.length >= 2 ? bar() : mesa();

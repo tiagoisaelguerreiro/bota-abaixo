@@ -10,21 +10,20 @@ const TIPOS = {
   Duelo: 'Duas pessoas, uma contra a outra.',
   Todos: 'Toda a gente participa.',
   Desafio: 'Uma pessoa tem de fazer uma coisa.',
-  Água: 'Pausa.',
 };
 // Texto usado quando a carta não traz x (o que fazer) ou q (quem bebe).
 const PADRAO = {
-  Votação: { x: 'Contem até três e apontem todos ao mesmo tempo para uma pessoa.', q: 'quem tiver mais dedos apontados' },
+  Votação: { x: 'Contem até três e apontem todos ao mesmo tempo para uma pessoa.', q: 'quem tiver mais dedos apontados. Em empate, bebem os empatados' },
   Rapidinha: { x: '{a} diz a primeira. Depois fala a pessoa à esquerda, e assim à volta da mesa. Têm 5 segundos cada.', q: 'quem repetir ou ficar sem ideias', s: 5 },
 };
 // h: título, x: o que fazer, q: quem bebe, e: exemplo, s: segundos no relógio
-// d: 1 = castigo pequeno (goles), 2 = castigo grande (shot). r: quantas cartas dura.
+// m: só com três pessoas ou mais. d: 1 = castigo pequeno (goles), 2 = castigo grande (shot). r: quantas cartas dura.
 const CARTAS = [
   { t: 'Regra', h: 'Mão esquerda', x: 'A partir de agora, só se pode pegar no copo com a mão esquerda.', q: 'quem pegar com a direita', d: 1, r: 8 },
   { t: 'Regra', h: 'Nomes proibidos', x: 'Ninguém pode dizer o nome de ninguém da mesa.', q: 'quem disser um nome', e: 'diz “tu aí” em vez de “{a}”', d: 1, r: 7 },
   { t: 'Regra', h: 'Telemóveis quietos', x: 'Ninguém pode mexer no seu telemóvel. O do jogo não conta.', q: 'quem mexer', d: 1, r: 10 },
   { t: 'Regra', h: 'Proibido dizer “não”', x: 'Ninguém pode dizer a palavra “não”. Façam perguntas uns aos outros para apanhar alguém.', q: 'quem disser “não”', e: '“nem pensar” pode, “não quero” é castigo', d: 1, r: 6 },
-  { t: 'Regra', h: 'Vénia a {a}', x: '{a} manda na mesa. Antes de beber, é obrigatório fazer uma vénia a {a}.', q: 'quem se esquecer da vénia, outra vez', d: 1, r: 8 },
+  { t: 'Regra', h: 'Vénia a {a}', x: '{a} manda na mesa. Antes de beber, é obrigatório fazer uma vénia a {a}.', q: 'quem se esquecer da vénia bebe outra vez', d: 1, r: 8 },
   { t: 'Regra', h: 'Proibido perguntar', x: 'Ninguém pode fazer perguntas.', q: 'quem fizer uma pergunta', e: '“a sério?” também conta', d: 1, r: 6 },
   { t: 'Regra', h: 'Cotovelos fora da mesa', x: 'Ninguém pode ter os cotovelos em cima da mesa.', q: 'quem for apanhado', d: 1, r: 9 },
   { t: 'Regra', h: '{a} faz a lei', x: '{a} inventa agora uma regra que toda a gente tem de cumprir.', q: 'quem quebrar a regra', e: '“só se fala a cantar” ou “ninguém cruza as pernas”', d: 1, r: 8 },
@@ -37,7 +36,7 @@ const CARTAS = [
   { t: 'Maldição', h: 'Só a sussurrar', x: '{a} só pode falar baixinho.', q: '{a}, sempre que falar alto', d: 1, r: 5 },
   { t: 'Maldição', h: 'Relato de futebol', x: '{a} relata, como na rádio, tudo o que {b} fizer.', q: '{a}, se parar de relatar', e: '“{b} pega no copo, vai rematar…”', d: 1, r: 2 },
   { t: 'Maldição', h: 'Falar a rimar', x: 'Tudo o que {a} disser tem de rimar.', q: '{a}, quando não rimar', e: '“passa-me o pão, meu irmão”', d: 1, r: 4 },
-  { t: 'Maldição', h: 'Empregado de mesa', x: '{a} tem de encher o copo de {b} sempre que ele ficar vazio.', q: '{a}, quando se esquecer', d: 1, r: 8 },
+  { t: 'Maldição', h: 'Empregado de mesa', x: '{a} tem de servir {b} sempre que o copo ficar vazio, com o que {b} pedir.', q: '{a}, quando se esquecer', d: 1, r: 8 },
   { t: 'Maldição', h: 'Proibido rir', x: '{a} não pode rir nem sorrir. Os outros podem fazer de tudo para o conseguir.', q: '{a}, sempre que se rir', d: 1, r: 5 },
   { t: 'Maldição', h: 'Sotaque obrigatório', x: '{b} escolhe um sotaque. {a} tem de falar assim.', q: '{a}, sempre que se esquecer', e: 'alentejano, brasileiro, francês a falar português', d: 1, r: 6 },
 
@@ -57,7 +56,7 @@ const CARTAS = [
   { t: 'Rapidinha', h: 'Digam marcas de cerveja', e: 'Sagres, Super Bock…', d: 1 },
   { t: 'Rapidinha', h: 'Digam coisas que há em casa de uma avó', e: 'naperons, uma lata de bolachas com linhas…', d: 1 },
   { t: 'Rapidinha', h: 'Digam desculpas para faltar ao trabalho', e: '“fiquei fechado no elevador”', d: 1 },
-  { t: 'Rapidinha', h: 'Digam músicas boas para karaoke', e: 'o nome da música chega, cantar dá estilo', d: 1 },
+  { t: 'Rapidinha', h: 'Digam músicas boas para karaoke', e: '“Bohemian Rhapsody”, “A Minha Casinha”…', d: 1 },
   { t: 'Rapidinha', h: 'Digam comidas que sabem bem às 5 da manhã', e: 'kebab, cachorro, pizza fria…', d: 1 },
   { t: 'Rapidinha', h: 'Digam praias portuguesas', e: 'Nazaré, Carcavelos…', d: 1 },
   { t: 'Rapidinha', h: 'Digam alcunhas carinhosas para namorados', e: 'fofinho, bebé, mor…', d: 1 },
@@ -69,8 +68,8 @@ const CARTAS = [
   { t: 'Duelo', h: 'Guerra de elogios', x: '{a} e {b} elogiam-se à vez, sem parar.', q: 'quem repetir, rir ou demorar mais de 3 segundos', e: '“tens uns joelhos lindos”', d: 1 },
   { t: 'Duelo', h: 'Luta de polegares', x: '{a} e {b} dão as mãos e tentam prender o polegar um do outro durante três segundos.', q: 'quem ficar com o polegar preso', d: 1 },
   { t: 'Duelo', h: 'Num pé só', x: '{a} e {b} levantam-se e ficam num pé só.', q: 'quem pousar o outro pé primeiro', d: 1 },
-  { t: 'Duelo', h: 'Vende-me um guardanapo', x: '{a} e {b} têm 20 segundos cada para convencer a mesa a comprar um guardanapo. No fim, a mesa vota no melhor vendedor.', q: 'quem perder a votação', d: 1 },
-  { t: 'Duelo', h: 'Imitação de animais', x: '{a} e {b} imitam cada um o seu animal. A mesa vota na melhor imitação.', q: 'quem perder a votação', d: 1 },
+  { t: 'Duelo', h: 'Vende-me um guardanapo', x: '{a} e {b} têm 20 segundos cada para convencer a mesa a comprar um guardanapo. No fim, a mesa vota no melhor vendedor.', q: 'quem perder a votação', d: 1, m: 1 },
+  { t: 'Duelo', h: 'Imitação de animais', x: '{a} e {b} imitam cada um o seu animal. A mesa vota na melhor imitação.', q: 'quem perder a votação', d: 1, m: 1 },
 
   { t: 'Todos', h: 'Bateria fraca', x: 'Mostrem todos a bateria do telemóvel.', q: 'quem tiver menos bateria', d: 1 },
   { t: 'Todos', h: 'Inspeção às meias', x: 'Mostrem todos as meias.', q: 'quem tiver meias diferentes uma da outra, ou não tiver meias', d: 1 },
@@ -84,11 +83,11 @@ const CARTAS = [
   { t: 'Todos', h: 'Os mais novos primeiro', x: 'Descubram quem é a pessoa mais nova da mesa. Ela escolhe outra para lhe fazer companhia.', q: 'a pessoa mais nova e quem ela escolher', d: 1 },
 
   { t: 'Desafio', h: 'Fado da ressaca', x: '{a} levanta-se e canta um fado inventado sobre a sua pior ressaca, durante 20 segundos.', q: '{a}, se recusar ou parar antes', s: 20, d: 2 },
-  { t: 'Desafio', h: 'Quem sou eu?', x: '{a} imita uma pessoa da mesa sem dizer quem é. Os outros tentam adivinhar.', q: '{a}, se ninguém adivinhar. Se adivinharem, bebe quem foi imitado', d: 1 },
+  { t: 'Desafio', h: 'Quem sou eu?', x: '{a} imita uma pessoa da mesa sem dizer quem é. Os outros tentam adivinhar.', q: '{a}, se ninguém adivinhar. Se adivinharem, bebe quem foi imitado', d: 1, m: 1 },
   { t: 'Desafio', h: 'Chamada às cegas', x: '{b} escolhe um contacto no telemóvel de {a}. {a} liga e canta os parabéns até ao fim.', q: '{a}, se recusar', d: 2 },
   { t: 'Desafio', h: 'Prancha', x: '{a} vai para o chão e aguenta em prancha durante 45 segundos.', q: '{a}, se cair antes do tempo', s: 45, d: 2 },
   { t: 'Desafio', h: 'Verdade ou copo', x: 'A mesa combina uma pergunta difícil. {a} tem de responder com a verdade.', q: '{a}, se não responder', d: 2 },
-  { t: 'Desafio', h: 'A última fotografia', x: '{a} mostra à mesa a última foto do seu telemóvel e explica-a.', q: '{a}, se recusar', d: 2 },
+  { t: 'Desafio', h: 'Álbum de memórias', x: '{a} escolhe uma foto antiga sua, mostra-a à mesa e conta a história.', q: '{a}, se recusar', d: 2 },
   { t: 'Desafio', h: 'Story nas mãos de {b}', x: '{b} tira uma foto a {a} e escreve a legenda. {a} publica-a numa story durante uma hora.', q: '{a}, se recusar', d: 2 },
   { t: 'Desafio', h: 'Cara de limão', x: '{a} trinca uma rodela de limão e mastiga.', q: '{a}, se fizer careta ou recusar', d: 1 },
   { t: 'Desafio', h: 'Cadeira invisível', x: '{a} senta-se contra a parede, sem cadeira, durante um minuto.', q: '{a}, se cair antes do tempo', s: 60, d: 2 },
@@ -137,12 +136,12 @@ const DESAFIOS = [
   ['Deixa {b} desenhar-te uma coisa na cara. Só lavas no fim do jogo.'], ['Veste a camisola do avesso e de trás para a frente até ao fim da noite.'],
   ['Canta uma música inteira escolhida pela mesa, de pé e em voz alta.'], ['Dança sozinho ou sozinha, no meio da sala, a música que a mesa escolher.', 60],
   ['Faz um discurso sério de casamento para {b}, de pé.', 60], ['Vai à janela ou à porta e grita “eu amo a minha sogra!”.'],
-  ['Faz de criado de {b} durante as próximas três rondas: serves, limpas e obedeces.'], ['Entrega o telemóvel a {b} e só o recebes daqui a cinco rondas.'],
+  ['Serve as bebidas a toda a mesa durante as próximas três rondas.'], ['Deixa o telemóvel no meio da mesa, virado para baixo, durante três rondas. Só lhe pegas se for mesmo preciso.'],
   // telemóvel
   ['Liga a um contacto escolhido pela mesa e canta-lhe os parabéns até ao fim.'], ['Manda um áudio a um familiar a dizer, muito a sério, que vais ser astronauta.'],
-  ['Publica uma story com a pior selfie que {b} te conseguir tirar. Fica lá uma hora.'], ['Manda “precisamos de falar” a um contacto escolhido pela mesa e espera cinco minutos para explicar.'],
-  ['Muda a tua foto de perfil para uma escolhida pela mesa até amanhã.'], ['Mostra as últimas cinco fotos da tua galeria, sem apagar nenhuma.'],
-  ['Lê em voz alta a última mensagem que mandaste, seja a quem for.'], ['Mostra o teu histórico de pesquisas de hoje.'],
+  ['Publica uma story com a pior selfie que {b} te conseguir tirar. Fica lá uma hora.'], ['Manda a um amigo à tua escolha um áudio teu a cantar o refrão da tua música preferida.'],
+  ['Muda a tua foto de perfil para uma escolhida pela mesa até amanhã.'], ['Escolhe a foto tua mais embaraçosa que tiveres no telemóvel e mostra-a à mesa.'],
+  ['Escolhe uma mensagem tua e lê-a em voz alta, como se fosses pivô do telejornal.'], ['Mostra o teu histórico de pesquisas de hoje.'],
   ['Mostra o teu tempo de ecrã desta semana e explica a aplicação que ficou em primeiro.'], ['Liga a um amigo que não esteja aqui e convence-o de que vais casar amanhã. Tens de aguentar a conversa.', 60],
   // verdades
   ['Conta uma coisa tua que ninguém nesta mesa sabe. A mesa decide se é boa.'], ['Diz a {b} uma verdade que nunca lhe disseste.'],

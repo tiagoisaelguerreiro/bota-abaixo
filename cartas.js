@@ -34,7 +34,7 @@ const PERGUNTAS = [COR, COR,
 const ELETRICO = '<svg viewBox="16 -10 88 50" aria-hidden="true">' + PROPS.eletrico[1] + '</svg>';
 function jogaEletrico() {
   const p = rodaVez('eletrico'), monte = baralho52(), saidas = []; let pos = 1, bilhetes = BILHETES;
-  const sai = () => resultado({ h: pos === 5 ? `${nomeDe(p)} chegou ao fim da linha` : `${nomeDe(p)} saiu do elétrico`, x: ['Pior era impossível: shot e desafio.', 'Ficou onde começou.', 'Meio caminho andado.', 'Faltava só um bocadinho.', 'Chegou longe e não bebe nada.', 'A viagem perfeita. Agora escolhe a vítima.'][pos], ...PARAGENS[pos].r(p) });
+  const sai = () => resultado({ h: pos === 5 ? `${nomeDe(p)} chegou ao fim da linha` : `${nomeDe(p)} saiu do elétrico`, x: ['Pior era impossível: castigo grande e desafio.', 'Ficou onde começou.', 'Meio caminho andado.', 'Faltava só um bocadinho.', 'Chegou longe e não bebe nada.', 'A viagem perfeita. Agora escolhe a vítima.'][pos], ...PARAGENS[pos].r(p) });
   const pinta = (msg = 'Acerta e sobes. Falha e desces.', tipo = '') => {
     const acabou = pos === 5 || !bilhetes, g = PERGUNTAS[pos], ops = acabou ? [] : g.o(saidas);
     ecra(`<h1>${nomeDe(p)} vai no 28</h1>
@@ -81,7 +81,7 @@ function jogaDerby() {
       depois(() => {
         const lugar = k => 1 + pos.filter(x => x > pos[k]).length, de = l => [...ap].filter(a => lugar(a[1]) === l).map(a => a[0]), ganha = de(1), todos = ganha.length === S.gente.length;
         resultado({
-          h: `Vitória de ${NAIPE[c.n].n}`, x: todos ? 'Acertaram todos. Ninguém bebe.' : ganha.length ? `${lista(ganha.map(nomeDe))} ${ganha.length > 1 ? 'acertaram e mandam' : 'acertou e manda'} beber.` : 'Ninguém apostou no vencedor.',
+          h: `Vitória de ${NAIPE[c.n].n}`, x: todos ? 'Acertaram todos. Ninguém bebe.' : ganha.length ? `${lista(ganha.map(nomeDe))} ${ganha.length > 1 ? 'acertaram e mandam' : 'acertou e manda'} beber.` : `Ninguém apostou no vencedor.${de(3).length + de(4).length ? '' : ' Safaram-se todos.'}`,
           extra: `<div class="liga">${[...ap].sort((a, b) => lugar(a[1]) - lugar(b[1])).map(([p, k]) => `<div><span>${nomeDe(p)}</span><i style="width:${pos[k] / META * 100}%"></i><em>${lugar(k)}.º lugar</em></div>`).join('')}</div>`,
           bebem: [...de(4).map(p => ({ p, l: 2 })), ...de(3).map(p => ({ p, l: 1, g: 2 }))], manda: todos ? null : ganha.map(p => ({ p, l: 1, g: 2 })),
         });

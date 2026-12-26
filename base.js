@@ -13,41 +13,37 @@ const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CORES = ['#ffd23f', '#5fd0ee', '#ff8fb0', '#a6dc5c', '#c7a2f5', '#ff9d5c', '#7fe0c0', '#f2a0e0', '#ffc09a', '#9db8ff', '#e3e06a', '#ff7f73'];
 const MAX = 12;
 let S = { gente: [], modo: 'shots', som: true, rondas: 0, vez: {}, rec: {}, prox: 0 };
-try { const g = JSON.parse(localStorage.getItem('bota-abaixo')); if (g && Array.isArray(g.gente)) S = { ...S, ...g }; } catch { }
-const lista = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} e ${a.at(-1)}` : a[0];
+const zeros = () => ({ goles: 0, shots: 0, sem: 0, dados: 0, castigos: 0 });
 const maiuscula = s => s.charAt(0).toLocaleUpperCase('pt') + s.slice(1);
-S.gente.forEach(p => { p.nome = maiuscula(p.nome); });
+// Dados guardados de outra visita. O que vier estragado é ignorado, para a página abrir sempre.
+try {
+  const g = JSON.parse(localStorage.getItem('bota-abaixo')), obj = o => o && typeof o === 'object' ? o : {};
+  if (g && Array.isArray(g.gente)) {
+    S = { ...S, ...g, vez: obj(g.vez), rec: obj(g.rec), rondas: +g.rondas || 0, prox: +g.prox || 0, modo: g.modo === 'goles' ? 'goles' : 'shots' };
+    S.gente = g.gente.filter(p => p && typeof p.nome === 'string' && p.nome.trim()).map(({ log, agua, ...p }) => ({ cor: CORES[0], ...zeros(), ...p, nome: maiuscula(p.nome) }));
+  }
+} catch { }
+const lista = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} e ${a.at(-1)}` : a[0];
 const guarda = () => { try { localStorage.setItem('bota-abaixo', JSON.stringify(S)); } catch { } };
-const zeros = () => ({ goles: 0, shots: 0, agua: 0, dados: 0, castigos: 0, log: [] });
 const outros = p => S.gente.filter(q => q !== p);
 
 /* ---------- doses ----------
-   nível 1 = castigo pequeno, 2 = grande; goles fixa um número certo de goles. Acima de 3 shots (ou o equivalente
-   em goles) numa hora, o barman troca por água. */
-const LIMITE = 3, HORA = 36e5;
-const recente = p => p.log.filter(([t]) => Date.now() - t < HORA).reduce((s, [, u]) => s + u, 0);
+   nível 1 = castigo pequeno, 2 = grande; goles fixa um número certo de goles. */
 function dose(p, nivel, goles) {
   const shot = S.modo === 'shots' && nivel === 2;
-  const n = shot ? 1 : goles ? goles : S.modo === 'shots' ? 2 : nivel === 2 ? 3 : 1;
-  const d = { shot, n, tipo: 'alcool' };
-  if (p.semAlcool) d.tipo = 'sem';
-  else if (recente(p) >= LIMITE) d.tipo = 'agua';
-  return d;
+  return { shot, n: shot ? 1 : goles ? goles : S.modo === 'shots' ? 2 : nivel === 2 ? 3 : 1, sem: !!p.semAlcool };
 }
-const medida = d => (d.shot ? '1 shot' : d.n === 1 ? '1 gole' : d.n + ' goles') + ({ sem: ' sem álcool', agua: ' de água', alcool: '' })[d.tipo];
-const medidaNivel = (n, goles) => medida(dose({ log: [] }, n, goles));
+const medida = d => (d.shot ? '1 shot' : d.n === 1 ? '1 gole' : d.n + ' goles') + (d.sem ? ' sem álcool' : '');
+const medidaNivel = (n, goles) => medida(dose({}, n, goles));
+// s = -1 desfaz. Quem joga sem álcool tem uma conta à parte.
 function regista(p, d, s = 1) {
-  if (d.tipo === 'agua') p.agua += s;
-  else {
-    p[d.shot ? 'shots' : 'goles'] += s * d.n;
-    if (d.tipo === 'alcool') { if (s > 0) p.log.push([Date.now(), d.shot ? 1 : d.n / 4]); else p.log.pop(); }
-  }
+  if (d.sem) p.sem += s; else p[d.shot ? 'shots' : 'goles'] += s * d.n;
   guarda();
 }
 
 /* ---------- som ---------- */
 let ac;
-const audio = () => { if (!S.som) return null; try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch { return null; } };
+const audio = () => { if (!S.som) return null; try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => { }); return ac; } catch { return null; } };
 function tom(f, dur = .12, tipo = 'triangle', vol = .2, ate = f, espera = 0) {
   const a = audio(); if (!a) return;
   const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + espera;
@@ -131,7 +127,20 @@ const btSom = () => `<button class="ico" data-ir="som" aria-label="Som" aria-pre
 const chip = (p, extra = '') => `<button class="chip" data-p="${S.gente.indexOf(p)}" style="--c:${p.cor}"><i>${esc([...p.nome][0].toUpperCase())}</i>${esc(p.nome)}${extra}</button>`;
 
 /* ---------- motor de ecrãs ---------- */
-let fim = [], jogo = null, ocupado = false;
+let fim = [], jogo = null, ocupado = false, travado = 0;
+// Ignora toques durante uns instantes, para um toque a dobrar não carregar no que aparece a seguir.
+const trava = ms => { travado = Math.max(travado, performance.now() + ms); };
+['pointerdown', 'click'].forEach(t => app.addEventListener(t, e => {
+  if (performance.now() < travado && !e.target.closest('.topo')) { e.stopPropagation(); e.preventDefault(); }
+}, true));
+// Mantém o ecrã do telemóvel aceso enquanto se joga.
+let vigia = null;
+async function acorda() {
+  if (vigia || document.visibilityState !== 'visible') return;
+  vigia = true;
+  try { vigia = await navigator.wakeLock.request('screen'); vigia.addEventListener('release', () => { vigia = null; }); } catch { vigia = null; }
+}
+document.addEventListener('click', acorda); document.addEventListener('visibilitychange', acorda);
 const limpa = () => { const f = fim; fim = []; f.forEach(x => x()); };
 const depois = (f, ms) => { const t = setTimeout(f, ms); fim.push(() => clearTimeout(t)); };
 function ciclo(f) {
@@ -142,7 +151,7 @@ function ciclo(f) {
   fim.push(pára); return pára;
 }
 function ecra(html, { nivel = 13, cls = 'cena' } = {}) {
-  limpa();
+  limpa(); if (cls) trava(400);
   document.body.className = jogo ? 'jogo' : 'bar';
   const r = document.documentElement.style;
   r.setProperty('--campo', jogo ? jogo.campo : 'var(--parede)');
@@ -172,12 +181,12 @@ function inunda(f, cor = jogo?.cor || '#a30d24') {
 function segura(el, ini, larga) {
   let on = false;
   const a = e => { if (on || el.disabled) return; on = true; e.preventDefault(); el.classList.add('on'); ini(); };
-  const b = () => { if (!on) return; on = false; el.classList.remove('on'); larga(); };
+  const b = e => { if (!on) return; on = false; el.classList.remove('on'); larga(e); };
   el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch { } a(e); });
   ['pointerup', 'pointercancel', 'blur'].forEach(t => el.addEventListener(t, b));
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) a(e); } });
-  el.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') b(); });
+  el.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') b(e); });
 }
 const carrega = (s, f) => $(s, app).addEventListener('click', () => { sons.toque(); f(); });
 function passa(p, texto, f) {
@@ -198,22 +207,33 @@ function mesa() {
   <p class="aviso" role="status">${esc(aviso)}</p>
   <div class="papel">${S.gente.length ? `<ul>${S.gente.map((p, i) => `<li style="--c:${p.cor}"><i></i><b>${esc(p.nome)}</b><button data-sem="${i}" aria-pressed="${!!p.semAlcool}">${p.semAlcool ? 'Sem álcool' : 'Com álcool'}</button><button data-tira="${i}" aria-label="Tirar ${esc(p.nome)}">Tirar</button></li>`).join('')}</ul>` : '<p>A mesa está vazia. Junta pelo menos duas pessoas.</p>'}
   <div class="duas"><button data-modo="shots" aria-pressed="${S.modo === 'shots'}"><b>Com shots</b>Goles e, nos castigos grandes, um shot.</button><button data-modo="goles" aria-pressed="${S.modo === 'goles'}"><b>Só goles</b>Noite mais longa, cabeça mais leve.</button></div></div>
-  <button class="b lim" id="abre" ${ok ? '' : 'disabled'}>Temos todos mais de 18, abre o bar</button></div>`, { cls: '' });
-  $('#novo').addEventListener('submit', e => {
-    e.preventDefault();
-    const nome = maiuscula($('#nome').value.trim().replace(/\s+/g, ' '));
-    aviso = '';
-    if (!nome) aviso = 'Escreve um nome primeiro.';
-    else if (S.gente.length >= MAX) aviso = `A mesa leva no máximo ${MAX} pessoas.`;
-    else if (S.gente.some(p => p.nome.toLowerCase() === nome.toLowerCase())) aviso = 'Esse nome já está na mesa.';
-    else { S.gente.push({ nome, cor: CORES[S.prox++ % CORES.length], semAlcool: false, ...zeros() }); guarda(); sons.toque(); }
-    const y = scrollY; mesa(); scrollTo(0, y); $('#nome').focus({ preventScroll: true });
-  });
-  const muda = f => { f(); aviso = ''; guarda(); sons.toque(); const y = scrollY; mesa(); scrollTo(0, y); };
+  <button class="b lim" id="abre" ${ok ? '' : 'disabled'}>${ok ? 'Temos todos 18 ou mais, abre o bar' : S.gente.length ? 'Falta mais uma pessoa' : 'Junta duas pessoas para abrir'}</button></div>`, { cls: '' });
+  const campo = $('#nome');
+  const junta = () => {
+    const nome = maiuscula(campo.value.trim().replace(/\s+/g, ' '));
+    aviso = !nome ? 'Escreve um nome primeiro.' : S.gente.length >= MAX ? `A mesa leva no máximo ${MAX} pessoas.`
+      : S.gente.some(p => p.nome.toLowerCase() === nome.toLowerCase()) ? 'Esse nome já está na mesa.' : '';
+    if (aviso) return false;
+    S.gente.push({ nome, cor: CORES[S.prox++ % CORES.length], semAlcool: false, ...zeros() }); guarda(); sons.toque(); return true;
+  };
+  // Redesenha sem perder a posição nem o nome que estava a ser escrito.
+  const refaz = nome => { const y = scrollY; mesa(); scrollTo(0, y); $('#nome').value = nome; };
+  $('#novo').addEventListener('submit', e => { e.preventDefault(); const v = campo.value; refaz(junta() ? '' : v); $('#nome').focus({ preventScroll: true }); });
+  const muda = f => { f(); aviso = ''; guarda(); sons.toque(); refaz(campo.value); };
   $$('[data-sem]').forEach(b => b.onclick = () => muda(() => { const p = S.gente[b.dataset.sem]; p.semAlcool = !p.semAlcool; }));
-  $$('[data-tira]').forEach(b => b.onclick = () => muda(() => S.gente.splice(b.dataset.tira, 1)));
+  $$('[data-tira]').forEach(b => { let desde = 0; b.onclick = () => {
+    // Quem já tem conta só sai com um segundo toque.
+    if (consumo(S.gente[b.dataset.tira]) !== 'a seco') {
+      if (!desde) { desde = performance.now() || 1; b.textContent = 'Tirar mesmo?'; return; }
+      if (performance.now() - desde < 500) return;
+    }
+    muda(() => S.gente.splice(b.dataset.tira, 1));
+  }; });
   $$('[data-modo]').forEach(b => b.onclick = () => muda(() => { S.modo = b.dataset.modo; }));
-  $('#abre').onclick = () => { sons.bom(); inunda(bar); };
+  $('#abre').onclick = () => {
+    if (campo.value.trim() && !junta()) return refaz(campo.value);
+    sons.bom(); inunda(bar);
+  };
 }
 
 function bar() {
@@ -223,7 +243,7 @@ function bar() {
   <div class="fila">${S.gente.map(p => `<span class="chip" style="--c:${p.cor}"><i>${esc([...p.nome][0].toUpperCase())}</i>${esc(p.nome)}</span>`).join('')}<button class="b peq" data-ir="mesa">Mudar a mesa</button></div>
   <div><button class="b lim" data-ir="sorte">Escolhe tu por nós</button> <button class="b cla" data-ir="camp">Campeonato</button></div></div>
   ${GRUPOS.map(g => `<section class="zona"><h2>${g}</h2><nav class="prat" aria-label="${g}">${JOGOS.filter(j => j.grupo === g).map(j => `<button data-jogo="${j.id}">${copo(j)}<span><b>${j.nome}</b>${j.frase}</span></button>`).join('')}</nav></section>`).join('')}
-  <footer class="pe"><p>Ninguém é obrigado a beber: há sempre um desafio em alternativa. Ao fim de três shots numa hora, o barman passa a servir água. Se beberes, não conduzas.</p></footer>`, { cls: '' });
+  <footer class="pe"><p>Ninguém é obrigado a beber: há sempre um desafio em alternativa. Se beberes, não conduzas.</p></footer>`, { cls: '' });
 }
 
 function entra(j) {
@@ -231,17 +251,22 @@ function entra(j) {
   ecra(`<div class="boneco entra">${copo(j)}</div><h1>${j.nome}</h1><ol class="papel regras">${j.como.map(x => `<li>${x}</li>`).join('')}</ol><button class="b g" id="siga">Siga</button>`);
   carrega('#siga', j.joga);
 }
-const sorte = () => { camp = null; const j = um(JOGOS.filter(x => x !== jogo)); inunda(() => entra(j), j.cor); };
+// Passa por todos os jogos antes de repetir algum.
+let saco = [];
+const sorte = () => {
+  camp = null; saco = saco.filter(x => x !== jogo); if (!saco.length) saco = baralha(JOGOS.filter(x => x !== jogo));
+  const j = saco.pop(); inunda(() => entra(j), j.cor);
+};
 
 function titulos() {
   const t = new Map(S.gente.map(p => [p, []]));
   const maior = (f, nome) => { const m = Math.max(0, ...S.gente.map(f)); const g = S.gente.filter(p => f(p) === m); if (m > 0 && g.length < S.gente.length) g.forEach(p => t.get(p).push(nome)); };
   maior(p => p.shots * 4 + p.goles, 'Esponja da noite');
-  maior(p => p.dados, 'Mão pesada'); maior(p => p.castigos, 'Sem medo de nada'); maior(p => p.agua, 'Camelo');
+  maior(p => p.dados, 'Mão pesada'); maior(p => p.castigos, 'Sem medo de nada');
   if (S.rondas > 3) S.gente.filter(p => !p.shots && !p.goles).forEach(p => t.get(p).push('Alma santa'));
   return t;
 }
-const consumo = p => [[p.shots, 'shot', 'shots'], [p.goles, 'gole', 'goles'], [p.agua, 'água', 'águas'], [p.castigos, 'desafio', 'desafios'], [p.dados, 'mandado', 'mandados']]
+const consumo = p => [[p.shots, 'shot', 'shots'], [p.goles, 'gole', 'goles'], [p.sem, 'sem álcool', 'sem álcool'], [p.castigos, 'desafio', 'desafios'], [p.dados, 'mandado', 'mandados']]
   .filter(x => x[0]).map(([n, s, pl]) => `${n} ${n === 1 ? s : pl}`).join(', ') || 'a seco';
 function conta() {
   jogo = null;
@@ -249,17 +274,18 @@ function conta() {
   ecra(`<header class="topo"><button class="ico" data-ir="bar" aria-label="Voltar ao bar">${ICO.voltar}</button><span class="marca"></span></header>
   <div class="talao"><h1>A conta</h1><p style="text-align:center">${S.rondas} ${S.rondas === 1 ? 'ronda jogada' : 'rondas jogadas'}</p>
   <dl>${S.gente.map(p => `<dt>${esc(p.nome)}</dt><dd>${consumo(p)}${t.get(p).length ? `<br><b>${t.get(p).join(', ')}</b>` : ''}</dd>`).join('')}</dl></div>
-  <div class="fila meio" style="margin-top:20px"><button class="b lim" id="copia">Copiar para o grupo</button><button class="b" id="fecha">Fechar a conta</button></div>
+  <div class="fila meio" style="margin-top:20px"><button class="b lim" id="copia">Copiar para o grupo</button><button class="b" id="fecha">Começar noite nova</button></div>
   <p class="aviso" role="status" style="text-align:center;margin-top:14px"></p>`, { cls: '' });
   $('#copia').onclick = async () => {
-    const txt = `Bota Abaixo, ${S.rondas} rondas\n` + S.gente.map(p => `${p.nome}: ${consumo(p)}${t.get(p).length ? ` (${t.get(p).join(', ')})` : ''}`).join('\n');
+    const txt = `Bota Abaixo, ${S.rondas} ${S.rondas === 1 ? 'ronda' : 'rondas'}\n` + S.gente.map(p => `${p.nome}: ${consumo(p)}${t.get(p).length ? ` (${t.get(p).join(', ')})` : ''}`).join('\n');
     try { await navigator.clipboard.writeText(txt); $('.aviso').textContent = 'Copiado. Cola no grupo.'; } catch { $('.aviso').textContent = 'O browser não deixou copiar. Faz captura de ecrã.'; }
   };
-  let certo = false;
+  let certo = 0;
   $('#fecha').onclick = () => {
-    if (!certo) { certo = true; $('#fecha').textContent = 'Apagar tudo? Toca outra vez'; return; }
-    // O registo da última hora fica, para o limite de água continuar a contar.
-    S.gente.forEach(p => { const { log } = p; Object.assign(p, zeros(), { log }); }); S.rondas = 0; guarda(); sons.bom(); conta();
+    const bt = $('#fecha');
+    if (!certo) { certo = performance.now() || 1; bt.textContent = 'Pôr a conta a zero? Toca outra vez'; depois(() => { certo = 0; bt.textContent = 'Começar noite nova'; }, 4000); return; }
+    if (performance.now() - certo < 700) return;
+    S.gente.forEach(p => Object.assign(p, zeros())); S.rondas = 0; guarda(); sons.bom(); conta();
   };
 }
 
@@ -270,52 +296,72 @@ function novoDesafio(p) {
   const [t, s] = desafios.pop(), outro = um(outros(p));
   return [t.replace(/\{b\}/g, () => esc(outro.nome)), s];
 }
+const poeDesafio = (r, trocas) => Object.assign(r, { des: novoDesafio(r.p), trocas, corre: false });
 // Desenha quem bebe em .bebe, com os botões de beber, trocar por desafio e cumprir.
+// r: { p, d: dose, ok: texto quando está tratado, des: desafio, resta/corre: relógio do desafio, solta: pode ser anulado }
 function pintaLinhas(linhas, pinta) {
+  trava(300); const av = $('.rodape .aviso'); if (av) av.textContent = '';
+  const porBeber = linhas.filter(r => !r.ok && !r.des);
   $('.bebe').innerHTML = linhas.map((r, i) => {
-    if (r.ok) return `<div class="feito"><p><b>${esc(r.p.nome)}</b>${r.ok}</p>${r.volta ? `<button class="b peq cla fio" data-u="${i}">Trocar por desafio</button>` : ''}</div>`;
-    if (r.des) return `<div class="desafio"><p><b>${esc(r.p.nome)}, cumpre</b>${r.des[0]}</p>${r.des[1] ? `<button class="b peq lim" data-s="${i}">Relógio: ${r.des[1]} s</button>` : ''}<button class="b peq" data-c="${i}">Cumpriu</button>${r.trocas ? `<button class="b peq cla fio" data-t="${i}">Trocar uma vez</button>` : ''}${r.d ? `<button class="b peq cla fio" data-b="${i}">Desiste e bebe ${medida(r.d)}</button>` : ''}<small>A mesa decide se valeu.</small></div>`;
-    return `<div><p><b>${esc(r.p.nome)}</b>${medida(r.d) + (r.d.tipo === 'agua' ? '. O barman achou melhor.' : '')}</p><button class="b peq" data-b="${i}">Bebeu</button><button class="b peq cla fio" data-k="${i}">Desafio</button></div>`;
-  }).join('');
-  $$('[data-b]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.b]; regista(r.p, r.d); r.ok = 'Já bebeu ' + medida(r.d) + '.'; r.bebeu = true; sons.gole(); treme(40); pinta(); });
-  $$('[data-k]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.k]; r.des = novoDesafio(r.p); r.trocas = 1; sons.toque(); pinta(); });
-  $$('[data-t]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.t]; r.des = novoDesafio(r.p); r.trocas = 0; sons.toque(); pinta(); });
-  $$('[data-c]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.c]; r.p.castigos++; guarda(); r.ok = 'Desafio cumprido. Respeito!'; r.cumpriu = true; sons.bom(); pinta(); });
-  $$('[data-s]').forEach(b => b.onclick = () => {
-    let t = linhas[b.dataset.s].des[1], ult = 0; b.disabled = true;
-    const stop = ciclo(dt => {
-      if (!b.isConnected) return stop();
-      t -= dt; const s = Math.ceil(t); if (s !== ult) { ult = s; b.textContent = `Faltam ${Math.max(0, s)} s`; if (s < 6) tom(600, .06); }
-      if (t <= 0) { stop(); b.textContent = 'Tempo! Outra vez?'; b.disabled = false; sons.bom(); treme([100, 60, 200]); }
-    });
+    if (r.ok) return `<div class="feito"><p><b>${esc(r.p.nome)}</b>${r.ok}</p>${r.solta ? `${r.bebeu ? `<button class="b peq cla fio" data-u="${i}">Trocar por desafio</button>` : ''}<button class="b peq cla fio" data-e="${i}">Enganei-me</button>` : ''}</div>`;
+    if (r.des) return `<div class="desafio"><p><b>${esc(r.p.nome)}, cumpre</b>${r.des[0]}</p>${r.des[1] ? `<button class="b peq lim" data-s="${i}">${r.corre ? `Faltam ${Math.ceil(r.resta)} s` : `Relógio: ${r.des[1]} s`}</button>` : ''}<button class="b peq" data-c="${i}">Cumpriu</button>${r.trocas ? `<button class="b peq cla fio" data-t="${i}">Trocar uma vez</button>` : ''}${r.d ? `<button class="b peq cla fio" data-b="${i}">Desiste e bebe ${medida(r.d)}</button>` : ''}<small>A mesa decide se valeu.</small></div>`;
+    return `<div><p><b>${esc(r.p.nome)}</b>${medida(r.d)}</p><button class="b peq" data-b="${i}">Bebeu</button><button class="b peq cla fio" data-k="${i}">Desafio</button></div>`;
+  }).join('') + (porBeber.length > 2 ? '<button class="b lim" id="todos">Beberam todos</button>' : '');
+  const liga = (nome, f) => $$(`.bebe [data-${nome}]`).forEach(b => b.onclick = () => { f(linhas[b.dataset[nome]]); pinta(); });
+  const bebe = r => { regista(r.p, r.d); Object.assign(r, { ok: `Já bebeu ${medida(r.d)}.`, bebeu: true }); };
+  liga('b', r => { bebe(r); sons.gole(); treme(40); });
+  liga('k', r => { poeDesafio(r, 1); sons.toque(); });
+  liga('t', r => { poeDesafio(r, 0); sons.toque(); });
+  liga('c', r => { r.p.castigos++; guarda(); r.ok = 'Desafio cumprido. Respeito!'; r.cumpriu = true; sons.bom(); });
+  liga('u', r => { regista(r.p, r.d, -1); r.ok = r.bebeu = null; poeDesafio(r, 1); sons.toque(); });
+  liga('e', r => { if (r.bebeu) regista(r.p, r.d, -1); if (r.cumpriu) { r.p.castigos--; guarda(); } linhas.splice(linhas.indexOf(r), 1); sons.toque(); });
+  if ($('#todos')) $('#todos').onclick = () => { porBeber.forEach(bebe); sons.gole(); treme(40); pinta(); };
+  // O relógio continua de onde ia quando a lista é redesenhada.
+  $$('.bebe [data-s]').forEach(b => {
+    const r = linhas[b.dataset.s];
+    const conta = () => {
+      let ult = 0; r.corre = true; b.disabled = true;
+      const stop = ciclo(dt => {
+        if (!b.isConnected) return stop();
+        r.resta -= dt; const s = Math.ceil(r.resta); if (s !== ult) { ult = s; b.textContent = `Faltam ${Math.max(0, s)} s`; if (s < 6) tom(600, .06); }
+        if (r.resta <= 0) { stop(); r.corre = false; b.textContent = 'Tempo! Outra vez?'; b.disabled = false; sons.bom(); treme([100, 60, 200]); }
+      });
+    };
+    b.onclick = () => { r.resta = r.des[1]; conta(); };
+    if (r.corre) conta();
   });
-  $$('[data-u]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.u]; regista(r.p, r.d, -1); r.ok = r.bebeu = r.volta = null; r.des = novoDesafio(r.p); r.trocas = 1; sons.toque(); pinta(); });
 }
+const rodape = botoes => `<div class="rodape"><p class="aviso" role="status"></p><div class="fila meio">${botoes}</div></div>`;
+// Se ainda faltar registar alguém, o primeiro toque avisa e o segundo segue.
+const semFaltas = (linhas, manda, f) => () => {
+  const nomes = [...new Set(linhas.filter(r => !r.ok).map(r => r.p.nome))], av = $('.rodape .aviso'), m = manda();
+  const t = nomes.length > 3 ? `Falta registar ${nomes.length} pessoas. Toca outra vez para seguir na mesma.` : nomes.length ? `Falta registar ${lista(nomes)}. Toca outra vez para seguir na mesma.`
+    : m ? `${m.p.nome} ainda tem de mandar beber. Toca outra vez para seguir na mesma.` : '';
+  sons.toque();
+  if (t && av.textContent !== t) { av.textContent = t; trava(500); return; }
+  f();
+};
 // desafia: pessoa que, além de beber, tem de cumprir um desafio
 // bebem: [{p, l, g}] (g = número certo de goles)   manda: {p, l} ou uma lista deles (essa pessoa escolhe quem bebe)
-function resultado({ h, x = '', bebem = [], manda, desafia, extra = '' }) {
+// desforra: volta a jogar com o mesmo par
+function resultado({ h, x = '', bebem = [], manda, desafia, desforra, extra = '' }) {
   S.rondas++; guarda();
   const linhas = bebem.map(b => ({ p: b.p, d: dose(b.p, b.l, b.g) }));
-  if (desafia) linhas.push({ p: desafia, des: novoDesafio(desafia), trocas: 1 }); const fila = [].concat(manda || []); let falta = fila.shift();
-  const de = jogo.joga;
+  if (desafia) linhas.push(poeDesafio({ p: desafia }, 1));
+  const fila = [].concat(manda || []); let falta = fila.shift();
+  const de = jogo.joga, par = desforra && S.gente.length > 2;
   ecra(`<h1 class="entra">${h}</h1>${x ? `<p>${x}</p>` : ''}${extra}<div class="bebe"></div><div id="manda"></div>
-  <div class="fila meio"><button class="b" id="outra">Outra ronda</button><button class="b lim" id="muda">Outro jogo</button></div>`, { nivel: 24 });
+  ${rodape(`${desforra ? '<button class="b" id="desforra">Desforra</button>' : ''}${!desforra || par ? `<button class="b${par ? ' cla' : ''}" id="outra">${par ? 'Outro par' : 'Outra ronda'}</button>` : ''}<button class="b lim" id="muda">Jogo à sorte</button>`)}`, { nivel: 24 });
   function pinta() {
     pintaLinhas(linhas, pinta);
     $('#manda').innerHTML = falta ? `<div class="papel"><p style="margin-bottom:10px"><b>${esc(falta.p.nome)}</b> manda beber:</p><div class="fila meio">${outros(falta.p).map(q => chip(q)).join('')}</div></div>` : '';
     $$('#manda [data-p]').forEach(b => b.onclick = () => { const q = S.gente[b.dataset.p]; falta.p.dados++; guarda(); linhas.push({ p: q, d: dose(q, falta.l, falta.g) }); falta = fila.shift(); sons.bom(); pinta(); });
   }
   pinta();
-  const segue = f => () => { sons.toque(); S.rondas % 6 === 0 ? inunda(() => agua(f), '#1fa7d0') : f(); };
-  $('#outra').onclick = segue(() => inunda(de));
+  const segue = f => semFaltas(linhas, () => falta, f);
+  if ($('#outra')) $('#outra').onclick = segue(de === campeonato ? campeonato : () => inunda(de));
+  if (desforra) $('#desforra').onclick = segue(() => inunda(desforra));
   $('#muda').onclick = segue(sorte);
-}
-function agua(f) {
-  const antes = jogo; jogo = { nome: 'Água', cor: '#1fa7d0', campo: '#c4eefa', cara: 'normal' };
-  ecra(`<div class="boneco entra">${copo(jogo)}</div><h1>Ronda de água</h1><p>Um copo de água para cada pessoa. Amanhã agradecem.</p><button class="b g" id="ok">Está bebida</button><button class="b peq cla" id="salta">Saltar</button>`, { nivel: 22 });
-  const vai = () => { jogo = antes; f(); };
-  $('#ok').onclick = () => { S.gente.forEach(p => p.agua++); guarda(); sons.gole(); vai(); };
-  $('#salta').onclick = vai;
 }
 
 /* ---------- competição ---------- */
@@ -342,14 +388,16 @@ function classifica({ res, fmt, menor = false, recorde = false, premio = () => t
   if (recorde && bom > 0 && (!rec || (menor ? bom < rec.v : bom > rec.v))) { S.rec[jogo.id] = { v: bom, nome: reis[0].p.nome }; guarda(); nota = 'Novo recorde da casa!'; sons.bom(); }
   const tabela = `<div class="liga">${res.map(r => `<div><span>${nomeDe(r.p)}</span><i style="width:${Math.max(0, Math.min(100, r.v / max * 100))}%"></i><em>${fmt(r.v, true)}</em></div>`).join('')}</div>`;
   if (camp) return prova(res, tabela, nota);
+  if (!igual && reis.length > 1 && premio(bom)) nota += (nota ? ' ' : '') + 'Empate no topo, ninguém manda beber.';
   resultado({
     h: igual ? 'Empate total, bebem todos' : `Em último: ${lista(caem.map(r => nomeDe(r.p)))}`, x: nota, extra: tabela,
     bebem: caem.map(r => ({ p: r.p, l: igual ? 1 : 2 })), manda: !igual && reis.length === 1 && premio(bom) ? { p: reis[0].p, l: 1 } : null,
   });
 }
-const PROVAS = 4;
+// Mesas grandes jogam menos provas, para não haver esperas.
+const nProvas = () => S.gente.length > 6 ? 2 : S.gente.length > 4 ? 3 : 4;
 function campeonato() {
-  camp = { provas: baralha(JOGOS.filter(j => j.pontua)).slice(0, PROVAS), i: 0, pts: new Map(S.gente.map(p => [p, 0])) };
+  camp = { provas: baralha(JOGOS.filter(j => j.pontua)).slice(0, nProvas()), i: 0, pts: new Map(S.gente.map(p => [p, 0])) };
   inunda(() => entra(camp.provas[0]), camp.provas[0].cor);
 }
 // Cada pessoa ganha um ponto por cada adversário que ficou atrás.
@@ -358,14 +406,16 @@ function prova(res, tabela, nota) {
   const geral = [...camp.pts].sort((a, b) => b[1] - a[1]), n = ++camp.i, prox = camp.provas[n], topo = Math.max(1, geral[0][1]);
   const quadro = `<div class="liga">${geral.map(([p, v]) => `<div><span>${nomeDe(p)}</span><i style="width:${v / topo * 100}%"></i><em>${v} ${v === 1 ? 'ponto' : 'pontos'}</em></div>`).join('')}</div>`;
   if (prox) {
-    ecra(`<h1>Prova ${n} de ${PROVAS}</h1>${nota ? `<p><b>${nota}</b></p>` : ''}${tabela}<h2>Classificação geral</h2>${quadro}<button class="b g" id="segue">A seguir: ${prox.nome}</button>`);
-    return carrega('#segue', () => inunda(() => entra(prox), prox.cor));
+    const linhas = res.filter(r => r.v === res.at(-1).v).map(r => ({ p: r.p, d: dose(r.p, 1, 1) })), pinta = () => pintaLinhas(linhas, pinta);
+    ecra(`<h1>Prova ${n} de ${camp.provas.length}</h1>${nota ? `<p><b>${nota}</b></p>` : ''}${tabela}<div class="bebe"></div><h2>Classificação geral</h2>${quadro}${rodape(`<button class="b" id="segue">A seguir: ${prox.nome}</button>`)}`);
+    pinta(); $('#segue').onclick = semFaltas(linhas, () => null, () => inunda(() => entra(prox), prox.cor));
+    return;
   }
   camp = null; jogo = CAMP; sons.bom();
   const alto = geral[0][1], baixo = geral.at(-1)[1], reis = geral.filter(g => g[1] === alto), fim = geral.filter(g => g[1] === baixo);
   resultado({
     h: alto === baixo ? 'Campeonato empatado' : `${lista(reis.map(g => nomeDe(g[0])))} ${reis.length > 1 ? 'ganham' : 'ganha'} o campeonato`, x: alto === baixo ? 'Bebem todos, em paz.' : 'Quem ganha manda beber. O último lugar também bebe.',
-    extra: quadro, bebem: fim.map(g => ({ p: g[0], l: alto === baixo ? 1 : 2 })), manda: alto === baixo ? null : reis.map(g => ({ p: g[0], l: 1 })),
+    extra: `<h2>Última prova</h2>${nota ? `<p><b>${nota}</b></p>` : ''}${tabela}<h2>Classificação final</h2>${quadro}`, bebem: fim.map(g => ({ p: g[0], l: alto === baixo ? 1 : 2 })), manda: alto === baixo ? null : reis.map(g => ({ p: g[0], l: 1 })),
   });
 }
 
@@ -375,6 +425,12 @@ document.addEventListener('click', e => {
   if (id) { sons.toque(); const j = JOGOS.find(x => x.id === id); return inunda(() => entra(j), j.cor); }
   if (ir === 'som') { S.som = !S.som; guarda(); $$('[data-ir=som]').forEach(x => { x.innerHTML = ICO.som(); x.setAttribute('aria-pressed', S.som); }); return sons.toque(); }
   sons.toque();
+  if (ir === 'bar' && (camp || $('.carta'))) {
+    // Campeonato ou baralho a meio: só sai com um segundo toque.
+    const t = $('.topo b'), nome = t.textContent, desde = t.dataset.sai;
+    if (!desde) { t.dataset.sai = performance.now(); t.textContent = 'Sair? Toca outra vez'; setTimeout(() => { delete t.dataset.sai; t.textContent = nome; }, 3000); return; }
+    if (performance.now() - desde < 500) return;
+  }
   if (ir === 'bar') jogo ? inunda(bar) : bar();
   if (ir === 'mesa') mesa();
   if (ir === 'conta') conta();
