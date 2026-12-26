@@ -83,14 +83,16 @@ const CARTAS = [
   { t: 'Todos', h: 'Brinde de {a}', x: '{a} faz um brinde à mesa. Quando acabar, brindam todos.', q: 'toda a gente', d: 1 },
   { t: 'Todos', h: 'Os mais novos primeiro', x: 'Descubram quem é a pessoa mais nova da mesa. Ela escolhe outra para lhe fazer companhia.', q: 'a pessoa mais nova e quem ela escolher', d: 1 },
 
-  { t: 'Desafio', h: 'Fado da ressaca', x: '{a} canta dez segundos de fado sobre a sua pior ressaca.', q: '{a}, se recusar', d: 2 },
+  { t: 'Desafio', h: 'Fado da ressaca', x: '{a} levanta-se e canta um fado inventado sobre a sua pior ressaca, durante 20 segundos.', q: '{a}, se recusar ou parar antes', s: 20, d: 2 },
   { t: 'Desafio', h: 'Quem sou eu?', x: '{a} imita uma pessoa da mesa sem dizer quem é. Os outros tentam adivinhar.', q: '{a}, se ninguém adivinhar. Se adivinharem, bebe quem foi imitado', d: 1 },
-  { t: 'Desafio', h: 'O tempo para amanhã', x: '{a} apresenta a meteorologia como se fosse o fim do mundo, sem se rir.', q: '{a}, se se rir', d: 1 },
-  { t: 'Desafio', h: 'Desfile de moda', x: '{a} desfila até à porta e volta. Cada pessoa dá uma nota de 0 a 10.', q: '{a}, se a maioria der menos de 7', d: 1 },
-  { t: 'Desafio', h: 'O dia ao contrário', x: '{a} conta o seu dia do fim para o princípio, começando por agora.', q: '{a}, se se enganar na ordem', d: 1 },
-  { t: 'Desafio', h: 'A última fotografia', x: '{a} abre a última foto do seu telemóvel e descreve-a, sem a mostrar.', q: '{a}, se recusar', d: 2 },
-  { t: 'Desafio', h: 'Anúncio de {b}', x: '{a} inventa uma frase de publicidade para {b}. A mesa decide se merece palmas.', q: '{a}, se ninguém bater palmas', e: '“{b}: chega sempre tarde, mas chega”', d: 1 },
-  { t: 'Desafio', h: 'Amor ao copo', x: '{a} faz uma declaração de amor ao seu copo, em frente a todos.', q: '{a}, no fim da declaração', d: 1 },
+  { t: 'Desafio', h: 'Chamada às cegas', x: '{b} escolhe um contacto no telemóvel de {a}. {a} liga e canta os parabéns até ao fim.', q: '{a}, se recusar', d: 2 },
+  { t: 'Desafio', h: 'Prancha', x: '{a} vai para o chão e aguenta em prancha durante 45 segundos.', q: '{a}, se cair antes do tempo', s: 45, d: 2 },
+  { t: 'Desafio', h: 'Verdade ou copo', x: 'A mesa combina uma pergunta difícil. {a} tem de responder com a verdade.', q: '{a}, se não responder', d: 2 },
+  { t: 'Desafio', h: 'A última fotografia', x: '{a} mostra à mesa a última foto do seu telemóvel e explica-a.', q: '{a}, se recusar', d: 2 },
+  { t: 'Desafio', h: 'Story nas mãos de {b}', x: '{b} tira uma foto a {a} e escreve a legenda. {a} publica-a numa story durante uma hora.', q: '{a}, se recusar', d: 2 },
+  { t: 'Desafio', h: 'Cara de limão', x: '{a} trinca uma rodela de limão e mastiga.', q: '{a}, se fizer careta ou recusar', d: 1 },
+  { t: 'Desafio', h: 'Cadeira invisível', x: '{a} senta-se contra a parede, sem cadeira, durante um minuto.', q: '{a}, se cair antes do tempo', s: 60, d: 2 },
+  { t: 'Desafio', h: 'Ordem de {b}', x: '{b} inventa um desafio para {a}. A mesa confirma se é justo.', q: '{a}, se não cumprir', d: 2 },
 ];
 
 // Batata Quente: temas e exemplos.

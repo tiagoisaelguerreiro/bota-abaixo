@@ -60,7 +60,7 @@ const PELO = ['#ff5a4a', '#ffd23f', '#2b0610', '#ffffff'];
 const cavalo = c => `<svg viewBox="0 0 64 48" aria-hidden="true"><g fill="${c}"><path d="M8 20Q20 13 36 18L46 6L48 1L52 5Q60 9 62 17L58 20L50 16Q48 24 44 29Q30 33 14 29Q8 27 8 20Z"/><path d="M8 20Q0 22 1 34Q6 32 8 27Z"/><path d="M13 27L6 38L9 46H13L11 39L20 30ZM19 29L20 38L16 46H20L25 38L25 29ZM38 29L46 35L44 44H48L51 34L44 26ZM33 30L37 38L33 46H37L42 38L39 28Z"/></g><circle cx="53" cy="10" r="1.500" fill="#2f9e5b"/></svg>`;
 function jogaDerby() {
   const META = 7, ap = new Map();
-  ecra(`<h1>Façam as apostas</h1><p>Cada pessoa escolhe um cavalo. Podem repetir.</p><div class="votos naipes">${S.gente.map((p, i) => `<div data-v="${i}"><b>${nomeDe(p)}</b>${NAIPE.map((n, k) => `<button data-x="${k}" aria-pressed="false" aria-label="${n.n}">${n.svg}</button>`).join('')}</div>`).join('')}</div><button class="b g" id="parte" disabled>Partida!</button>`);
+  ecra(`<h1>Façam as apostas</h1><p>Cada pessoa escolhe um cavalo. Podem repetir.</p><p><b>1.º manda beber, 2.º safa-se, 3.º bebe ${medidaNivel(1, 2)}, 4.º bebe ${medidaNivel(2)}.</b></p><div class="votos naipes">${S.gente.map((p, i) => `<div data-v="${i}"><b>${nomeDe(p)}</b>${NAIPE.map((n, k) => `<button data-x="${k}" aria-pressed="false" aria-label="${n.n}">${n.svg}</button>`).join('')}</div>`).join('')}</div><button class="b g" id="parte" disabled>Partida!</button>`);
   $$('.votos div').forEach(l => $$('button', l).forEach(b => b.onclick = () => {
     ap.set(S.gente[l.dataset.v], +b.dataset.x); $$('button', l).forEach(c => c.setAttribute('aria-pressed', c === b)); sons.toque(); $('#parte').disabled = ap.size < S.gente.length;
   }));
@@ -79,10 +79,11 @@ function jogaDerby() {
       if (pos[c.n] < META) return depois(passo, topo >= META - 1 ? 1050 : 750);
       sons.bom(); treme([60, 40, 60, 40, 200]);
       depois(() => {
-        const ganha = [...ap].filter(a => a[1] === c.n).map(a => a[0]), pior = Math.min(...[...ap.values()].map(k => pos[k])), perde = [...ap].filter(a => a[1] !== c.n && pos[a[1]] === pior).map(a => a[0]);
+        const lugar = k => 1 + pos.filter(x => x > pos[k]).length, de = l => [...ap].filter(a => lugar(a[1]) === l).map(a => a[0]), ganha = de(1), todos = ganha.length === S.gente.length;
         resultado({
-          h: `Vitória de ${NAIPE[c.n].n}`, x: `${ganha.length ? `${lista(ganha.map(nomeDe))} ${ganha.length > 1 ? 'acertaram e mandam' : 'acertou e manda'} beber.` : 'Ninguém apostou no vencedor.'} ${perde.length ? 'Bebe quem apostou no cavalo mais atrasado.' : ''}`,
-          bebem: perde.map(p => ({ p, l: 2 })), manda: ganha.length < S.gente.length ? ganha.map(p => ({ p, l: 1 })) : null,
+          h: `Vitória de ${NAIPE[c.n].n}`, x: todos ? 'Acertaram todos. Ninguém bebe.' : ganha.length ? `${lista(ganha.map(nomeDe))} ${ganha.length > 1 ? 'acertaram e mandam' : 'acertou e manda'} beber.` : 'Ninguém apostou no vencedor.',
+          extra: `<div class="liga">${[...ap].sort((a, b) => lugar(a[1]) - lugar(b[1])).map(([p, k]) => `<div><span>${nomeDe(p)}</span><i style="width:${pos[k] / META * 100}%"></i><em>${lugar(k)}.º lugar</em></div>`).join('')}</div>`,
+          bebem: [...de(4).map(p => ({ p, l: 2 })), ...de(3).map(p => ({ p, l: 1, g: 2 }))], manda: todos ? null : ganha.map(p => ({ p, l: 1, g: 2 })),
         });
       }, 1700);
     };

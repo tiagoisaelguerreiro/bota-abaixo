@@ -270,6 +270,27 @@ function novoDesafio(p) {
   const [t, s] = desafios.pop(), outro = um(outros(p));
   return [t.replace(/\{b\}/g, () => esc(outro.nome)), s];
 }
+// Desenha quem bebe em .bebe, com os botões de beber, trocar por desafio e cumprir.
+function pintaLinhas(linhas, pinta) {
+  $('.bebe').innerHTML = linhas.map((r, i) => {
+    if (r.ok) return `<div class="feito"><p><b>${esc(r.p.nome)}</b>${r.ok}</p>${r.volta ? `<button class="b peq cla fio" data-u="${i}">Trocar por desafio</button>` : ''}</div>`;
+    if (r.des) return `<div class="desafio"><p><b>${esc(r.p.nome)}, cumpre</b>${r.des[0]}</p>${r.des[1] ? `<button class="b peq lim" data-s="${i}">Relógio: ${r.des[1]} s</button>` : ''}<button class="b peq" data-c="${i}">Cumpriu</button>${r.trocas ? `<button class="b peq cla fio" data-t="${i}">Trocar uma vez</button>` : ''}${r.d ? `<button class="b peq cla fio" data-b="${i}">Desiste e bebe ${medida(r.d)}</button>` : ''}<small>A mesa decide se valeu.</small></div>`;
+    return `<div><p><b>${esc(r.p.nome)}</b>${medida(r.d) + (r.d.tipo === 'agua' ? '. O barman achou melhor.' : '')}</p><button class="b peq" data-b="${i}">Bebeu</button><button class="b peq cla fio" data-k="${i}">Desafio</button></div>`;
+  }).join('');
+  $$('[data-b]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.b]; regista(r.p, r.d); r.ok = 'Já bebeu ' + medida(r.d) + '.'; r.bebeu = true; sons.gole(); treme(40); pinta(); });
+  $$('[data-k]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.k]; r.des = novoDesafio(r.p); r.trocas = 1; sons.toque(); pinta(); });
+  $$('[data-t]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.t]; r.des = novoDesafio(r.p); r.trocas = 0; sons.toque(); pinta(); });
+  $$('[data-c]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.c]; r.p.castigos++; guarda(); r.ok = 'Desafio cumprido. Respeito!'; r.cumpriu = true; sons.bom(); pinta(); });
+  $$('[data-s]').forEach(b => b.onclick = () => {
+    let t = linhas[b.dataset.s].des[1], ult = 0; b.disabled = true;
+    const stop = ciclo(dt => {
+      if (!b.isConnected) return stop();
+      t -= dt; const s = Math.ceil(t); if (s !== ult) { ult = s; b.textContent = `Faltam ${Math.max(0, s)} s`; if (s < 6) tom(600, .06); }
+      if (t <= 0) { stop(); b.textContent = 'Tempo! Outra vez?'; b.disabled = false; sons.bom(); treme([100, 60, 200]); }
+    });
+  });
+  $$('[data-u]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.u]; regista(r.p, r.d, -1); r.ok = r.bebeu = r.volta = null; r.des = novoDesafio(r.p); r.trocas = 1; sons.toque(); pinta(); });
+}
 // desafia: pessoa que, além de beber, tem de cumprir um desafio
 // bebem: [{p, l, g}] (g = número certo de goles)   manda: {p, l} ou uma lista deles (essa pessoa escolhe quem bebe)
 function resultado({ h, x = '', bebem = [], manda, desafia, extra = '' }) {
@@ -280,25 +301,9 @@ function resultado({ h, x = '', bebem = [], manda, desafia, extra = '' }) {
   ecra(`<h1 class="entra">${h}</h1>${x ? `<p>${x}</p>` : ''}${extra}<div class="bebe"></div><div id="manda"></div>
   <div class="fila meio"><button class="b" id="outra">Outra ronda</button><button class="b lim" id="muda">Outro jogo</button></div>`, { nivel: 24 });
   function pinta() {
-    $('.bebe').innerHTML = linhas.map((r, i) => {
-      if (r.ok) return `<div class="feito"><p><b>${esc(r.p.nome)}</b>${r.ok}</p></div>`;
-      if (r.des) return `<div class="desafio"><p><b>${esc(r.p.nome)}, cumpre</b>${r.des[0]}</p>${r.des[1] ? `<button class="b peq lim" data-s="${i}">Relógio: ${r.des[1]} s</button>` : ''}<button class="b peq" data-c="${i}">Cumpriu</button>${r.trocas ? `<button class="b peq cla fio" data-t="${i}">Trocar uma vez</button>` : ''}${r.d ? `<button class="b peq cla fio" data-b="${i}">Desiste e bebe ${medida(r.d)}</button>` : ''}<small>A mesa decide se valeu.</small></div>`;
-      return `<div><p><b>${esc(r.p.nome)}</b>${medida(r.d) + (r.d.tipo === 'agua' ? '. O barman achou melhor.' : '')}</p><button class="b peq" data-b="${i}">Bebeu</button><button class="b peq cla fio" data-k="${i}">Desafio</button></div>`;
-    }).join('');
+    pintaLinhas(linhas, pinta);
     $('#manda').innerHTML = falta ? `<div class="papel"><p style="margin-bottom:10px"><b>${esc(falta.p.nome)}</b> manda beber:</p><div class="fila meio">${outros(falta.p).map(q => chip(q)).join('')}</div></div>` : '';
-    $$('[data-b]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.b]; regista(r.p, r.d); r.ok = 'Já bebeu ' + medida(r.d) + '.'; sons.gole(); treme(40); pinta(); });
-    $$('[data-k]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.k]; r.des = novoDesafio(r.p); r.trocas = 1; sons.toque(); pinta(); });
-    $$('[data-t]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.t]; r.des = novoDesafio(r.p); r.trocas = 0; sons.toque(); pinta(); });
-    $$('[data-c]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.c]; r.p.castigos++; guarda(); r.ok = 'Desafio cumprido. Respeito!'; sons.bom(); pinta(); });
-    $$('[data-s]').forEach(b => b.onclick = () => {
-      let t = linhas[b.dataset.s].des[1], ult = 0; b.disabled = true;
-      const stop = ciclo(dt => {
-        if (!b.isConnected) return stop();
-        t -= dt; const s = Math.ceil(t); if (s !== ult) { ult = s; b.textContent = `Faltam ${Math.max(0, s)} s`; if (s < 6) tom(600, .06); }
-        if (t <= 0) { stop(); b.textContent = 'Tempo! Outra vez?'; b.disabled = false; sons.bom(); treme([100, 60, 200]); }
-      });
-    });
-    $$('#manda [data-p]').forEach(b => b.onclick = () => { const q = S.gente[b.dataset.p]; falta.p.dados++; guarda(); linhas.push({ p: q, d: dose(q, falta.l) }); falta = fila.shift(); sons.bom(); pinta(); });
+    $$('#manda [data-p]').forEach(b => b.onclick = () => { const q = S.gente[b.dataset.p]; falta.p.dados++; guarda(); linhas.push({ p: q, d: dose(q, falta.l, falta.g) }); falta = fila.shift(); sons.bom(); pinta(); });
   }
   pinta();
   const segue = f => () => { sons.toque(); S.rondas % 6 === 0 ? inunda(() => agua(f), '#1fa7d0') : f(); };

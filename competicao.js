@@ -16,7 +16,7 @@ function jogaBraco() {
       pos += (k ? -1 : 1) * (1.6 + t * .12); i.style.height = pos + '%'; tom(200 + Math.abs(pos - 50) * 9, .04, 'triangle', .12); treme(6);
       if (pos > 8 && pos < 92) return;
       vivo = false; const [v, d] = pos > 50 ? [a, b] : [b, a]; i.style.height = pos > 50 ? '100%' : '0%'; pos > 50 ? diz('Ganhaste!', 'Ao chão') : diz('Ao chão', 'Ganhaste!'); sons.bom(); treme([60, 40, 160]);
-      depois(() => resultado({ h: `${nomeDe(v)} tem mais braço`, x: `${nomeDe(d)} aguentou ${Math.max(1, Math.round(t))} ${Math.round(t) > 1 ? 'segundos' : 'segundo'}.`, bebem: [{ p: d, l: 2 }] }), 1500);
+      depois(() => resultado({ h: `${nomeDe(v)} tem mais braço`, x: `${nomeDe(d)} aguentou ${Math.max(1, Math.round(t))} ${Math.round(t) > 1 ? 'segundos' : 'segundo'}. ${t > 6 ? 'Deu luta, por isso bebe menos.' : 'Caiu depressa, paga por inteiro.'}`, bebem: [t > 6 ? { p: d, l: 1, g: 2 } : { p: d, l: 2 }] }), 1500);
     };
     lados.forEach((l, k) => l.addEventListener('pointerdown', e => { e.preventDefault(); toca(k); }));
     const tecla = e => { const k = ['a', 'l'].indexOf(e.key.toLowerCase()); if (k >= 0 && !e.repeat) toca(k); };

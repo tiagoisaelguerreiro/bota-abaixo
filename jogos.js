@@ -181,7 +181,7 @@ function jogaTanga() {
 
 /* ---------- Piri-Piri ---------- */
 function jogaPiri() {
-  const mau = rodaVez('piri'), vitimas = baralha(outros(mau)), n = vitimas.length + 2; let veneno, i = 0, preso = false;
+  const mau = rodaVez('piri'), vitimas = baralha(outros(mau)), n = vitimas.length + 1; let veneno, i = 0, preso = false;
   const copos = () => `<div class="copos">${Array.from({ length: n }, (_, k) => `<button data-c="${k}" aria-label="Copo ${k + 1}">${copo({ cor: '#ff9d5c', cara: 'normal' })}</button>`).join('')}</div>`;
   passa(mau, 'Vais esconder o piri-piri. A mesa que feche os olhos.', () => {
     ecra(`<h1>Onde vai o piri-piri?</h1><p>Toca no copo que queres armadilhar. Ninguém pode ver.</p>${copos()}`);
@@ -256,8 +256,11 @@ const BEBIDAS = [
 ].map(b => ({ ...b, svg: `<svg viewBox="0 0 60 62" aria-hidden="true">${b.s}</svg>` }));
 function jogaChefe() {
   const ordem = baralha(S.gente), seq = []; let vez = 0, pos = 0, t = 0, total = 1, corre = false, fora = false;
-  ecra(`<h1 id="quem" role="status"></h1><p id="diz"></p><div class="bolas"></div><div class="tempo"><i></i></div><div class="menu">${BEBIDAS.map((b, i) => `<button data-d="${i}" style="--c:${b.c}">${b.svg}${b.n}</button>`).join('')}</div>`);
+  ecra(`<h1 id="quem" role="status"></h1><p id="diz"></p><p id="risco" style="font-weight:800"></p><div class="bolas"></div><div class="tempo"><i></i></div><div class="menu">${BEBIDAS.map((b, i) => `<button data-d="${i}" style="--c:${b.c}">${b.svg}${b.n}</button>`).join('')}</div>`);
+  // Quanto mais longe a mesa chegar, menor o castigo de quem falha.
+  const castigo = p => seq.length < 4 ? { p, l: 2 } : { p, l: 1, g: seq.length < 7 ? 2 : 1 };
   const pinta = () => {
+    const k = castigo(); $('#risco').textContent = seq.length ? `Falhar agora custa ${medidaNivel(k.l, k.g)}.` : '';
     $('#quem').textContent = `Vez de ${ordem[vez].nome}`;
     $('#diz').textContent = !seq.length ? 'Faz o primeiro pedido.' : pos < seq.length ? `Repete ${seq.length === 1 ? 'o pedido' : `os ${seq.length} pedidos`} e junta um novo.` : 'Certo! Agora junta um pedido teu.';
     $('.bolas').innerHTML = seq.map((_, i) => `<i class="${i < pos ? 'x' : ''}"></i>`).join('');
@@ -270,12 +273,13 @@ function jogaChefe() {
     b.classList.add('on'); depois(() => b.classList.remove('on'), 160);
     if (!corre && seq.length) { corre = true; total = t = 4 + seq.length * 1.5; }
     if (pos < seq.length) { if (seq[pos] !== i) return perde(`Pediu ${BEBIDAS[i].n}, mas era ${BEBIDAS[seq[pos]].n}.`); pos++; return pinta(); }
+    if (i === seq.at(-1)) { $('#diz').textContent = `${BEBIDAS[i].n} foi o último pedido. Escolhe outra bebida.`; return; }
     seq.push(i); pos = 0; corre = false; barra.style.transform = ''; vez = (vez + 1) % ordem.length; pinta();
   });
   function perde(x) {
     if (fora) return; fora = true; corre = false; sons.mau(); const p = ordem[vez];
     $('#quem').textContent = 'Ó chefe, enganou-se!';
-    depois(() => resultado({ h: `${nomeDe(p)} trocou o pedido`, x: `${x} A mesa chegou aos ${seq.length} pedidos:`, extra: `<div class="pedido">${seq.map(i => BEBIDAS[i].svg).join('')}</div>`, bebem: [{ p, l: seq.length > 5 ? 2 : 1 }] }), 900);
+    depois(() => resultado({ h: `${nomeDe(p)} trocou o pedido`, x: `${x} A mesa chegou aos ${seq.length} pedidos:`, extra: `<div class="pedido">${seq.map(i => BEBIDAS[i].svg).join('')}</div>`, bebem: [castigo(p)] }), 900);
   }
 }
 
@@ -292,23 +296,25 @@ function jogaBaralho() {
     const { x, q, s: seg = PADRAO[c.t]?.x && !c.x ? PADRAO[c.t].s : 0 } = { ...PADRAO[c.t], s: undefined, ...c };
     const [a, b] = baralha(S.gente), poe = t => t.replace(/\{a\}/g, () => nomeDe(a)).replace(/\{b\}/g, () => nomeDe(b)), h = poe(c.h);
     const velhas = [...regras]; if (c.r) regras.push({ h, x: poe(x), falta: c.r + 1, id: c });
-    const [cor, ci = '#fff'] = CORTIPO[c.t], feitos = new Map();
+    const [cor, ci = '#fff'] = CORTIPO[c.t], linhas = [];
     ecra(`<article class="carta" style="--ct:${cor};--ci:${ci}"><header><b>${c.t}</b><small>${TIPOS[c.t]}</small></header><h2>${h}</h2><p>${poe(x)}</p>${c.e ? `<p class="ex">Exemplo: ${poe(c.e)}</p>` : ''}
     ${c.d ? `<div class="paga"><small>Bebe</small><b>${maiuscula(poe(q))}</b><small>${medidaNivel(c.d)}${c.r ? `. Vale durante ${c.r} cartas` : ''}</small></div>` : ''}</article>
     ${seg ? `<button class="b lim g" id="relogio">Ligar o relógio de ${seg} segundos</button>` : ''}
     <div class="fila meio"><button class="b" id="prox">Próxima carta</button>${c.d ? '<button class="b cla" id="salta">Trocar esta</button>' : ''}</div>
-    ${c.d ? `<p>Quem bebeu? Toca no nome para pôr na conta.</p><div class="fila meio">${S.gente.map(p => chip(p)).join('')}</div>` : ''}
+    ${c.d ? `<p>Quem bebeu? Toca no nome para pôr na conta.</p><div class="fila meio">${S.gente.map(p => chip(p)).join('')}</div><div class="bebe"></div>` : ''}
     ${velhas.length ? `<div class="activas"><b>Continuam a valer</b>${velhas.map(r => `<p><b>${r.h}: ${r.x}</b><span>${r.falta === 1 ? 'última' : `mais ${r.falta}`}</span></p>`).join('')}</div>` : ''}`, { nivel: 10 });
     viraCarta();
     if (seg) {
       const bt = $('#relogio'); let t = 0, ult, on = false;
-      const pára = () => { on = false; bt.textContent = 'Acabou o tempo! Recomeçar'; sons.mau(); treme(200); };
-      bt.onclick = () => { t = seg; ult = seg + 1; if (!on) { on = true; const stop = ciclo(dt => { t -= dt; const r = Math.ceil(t); if (t <= 0) { stop(); return pára(); } if (r !== ult) { ult = r; bt.textContent = `${r}. Já disse, próxima pessoa`; tom(600, .05); } }); } };
+      const pára = () => { on = false; bt.textContent = c.t === 'Rapidinha' ? 'Acabou o tempo! Recomeçar' : 'Conseguiu! Recomeçar'; c.t === 'Rapidinha' ? sons.mau() : sons.bom(); treme(200); };
+      bt.onclick = () => { if (on && c.t !== 'Rapidinha') return; t = seg; ult = seg + 1; if (!on) { on = true; const stop = ciclo(dt => { t -= dt; const r = Math.ceil(t); if (t <= 0) { stop(); return pára(); } if (r !== ult) { ult = r; bt.textContent = c.t === 'Rapidinha' ? `${r}. Já disse, próxima pessoa` : `Faltam ${r} segundos`; if (r < 6) tom(600, .05); } }); } };
     }
+    const pinta = () => pintaLinhas(linhas, pinta);
     $$('.cena [data-p]').forEach(k => k.onclick = () => {
-      const p = S.gente[k.dataset.p];
-      if (feitos.has(p)) { regista(p, feitos.get(p), -1); feitos.delete(p); k.classList.remove('on'); $('small', k)?.remove(); sons.toque(); }
-      else { const d = dose(p, c.d); regista(p, d); feitos.set(p, d); k.classList.add('on'); k.insertAdjacentHTML('beforeend', `<small>${medida(d)}</small>`); sons.gole(); treme(30); }
+      const p = S.gente[k.dataset.p], i = linhas.findIndex(r => r.p === p);
+      if (i >= 0) { const [r] = linhas.splice(i, 1); if (r.bebeu) regista(p, r.d, -1); if (r.cumpriu) { p.castigos--; guarda(); } k.classList.remove('on'); sons.toque(); }
+      else { const d = dose(p, c.d); regista(p, d); linhas.push({ p, d, ok: `Bebeu ${medida(d)}.`, bebeu: true, volta: true }); k.classList.add('on'); sons.gole(); treme(30); }
+      pinta();
     });
     carrega('#prox', () => { if (c.t === 'Água') S.gente.forEach(p => p.agua++); if (n % 5 === 0) S.rondas++; guarda(); tira(); });
     if (c.d) carrega('#salta', () => { regras = velhas; tira(true); });
@@ -327,21 +333,21 @@ const JOGOS = [
   { id: 'tanga', grupo: 'Para a mesa toda', nome: 'Tanga', frase: 'Conta uma história, a mesa que adivinhe', cor: '#8b4fd0', campo: '#dfcdf7', cara: 'tanga', prop: 'tanga', joga: jogaTanga,
     como: ['O telemóvel diz-te em segredo se contas a verdade ou se inventas.', 'Tens 45 segundos para convencer a mesa.', 'Quem votar mal bebe. Se ninguém cair, bebes tu.'] },
   { id: 'piri', grupo: 'Para a mesa toda', nome: 'Piri-Piri', frase: 'Um copo está armadilhado e alguém sabe', cor: '#e8321f', campo: '#ffbfa8', cara: 'mau', prop: 'piri', joga: jogaPiri,
-    como: ['Uma pessoa esconde o piri-piri virtual num dos copos.', 'O resto da mesa escolhe um copo de cada vez, com direito a interrogatório.', 'Quem o apanhar bebe. Se escaparem todos, bebe quem o escondeu.'] },
+    como: ['Uma pessoa esconde o piri-piri virtual num dos copos.', 'O resto da mesa escolhe um copo de cada vez, com direito a interrogatório. Sobra sempre um.', 'Quem o apanhar bebe. Se escaparem todos, bebe quem o escondeu.'] },
   { id: 'duelo', grupo: 'Competição', nome: 'Duelo', frase: 'Dois dedos, uma palavra, zero piedade', cor: '#b8571b', campo: '#f6cf9f', cara: 'duro', prop: 'duelo', joga: jogaDuelo,
     como: ['Duas pessoas, uma em cada ponta do telemóvel.', 'Toca só quando aparecer “Bebe!”. “Bebé!” e “Bife!” são armadilhas.', 'Quem ganhar duas vezes vence. Quem perder, bebe.'] },
   { id: 'chefe', grupo: 'Competição', nome: 'Ó Chefe!', frase: 'Decora os pedidos e junta mais um', cor: '#6aa51e', campo: '#d5edac', cara: 'chefe', prop: 'chefe', joga: jogaChefe,
-    como: ['Repete todos os pedidos pela ordem certa e junta um teu.', 'Olha bem para o que os outros carregam: ninguém te vai lembrar.', 'Quem se enganar ou ficar sem tempo bebe. A partir do sexto pedido, o castigo aumenta.'] },
+    como: ['Repete todos os pedidos pela ordem certa e junta um teu, diferente do último.', 'Olha bem para o que os outros carregam: ninguém te vai lembrar.', 'Quem se enganar ou ficar sem tempo bebe. Quanto mais pedidos a mesa aguentar, menor é o castigo.'] },
   { id: 'baralho', grupo: 'Jogos de cartas', nome: 'Baralho Maldito', frase: 'Regras, maldições e votações sem fim', cor: '#8c1030', campo: '#f3b3bd', cara: 'bruxo', prop: 'baralho', joga: jogaBaralho,
-    como: ['Tira uma carta e lê-a em voz alta. Diz sempre o que fazer e quem bebe.', 'As regras e maldições continuam a valer durante várias cartas e ficam escritas em baixo.', 'Se não gostarem de uma carta, troquem-na.'] },
+    como: ['Tira uma carta e lê-a em voz alta. Diz sempre o que fazer e quem bebe.', 'As regras e maldições continuam a valer durante várias cartas e ficam escritas em baixo.', 'Toca no nome de quem bebeu. Quem não quiser beber troca por um desafio.'] },
   { id: 'eletrico', grupo: 'Jogos de cartas', nome: 'Elétrico 28', frase: 'Quanto mais longe fores, menos bebes', cor: '#ffcf1f', campo: '#cfe8fb', cara: 'feliz', prop: 'eletrico', joga: jogaEletrico,
     como: ['Começas numa paragem que vale um castigo grande. Adivinha a próxima carta para subir.', 'Quanto mais longe fores, menor é a consequência. Na última paragem és tu que mandas beber.', 'Se falhares, desces uma paragem, para uma pior. Podes sair quando quiseres e ficas com a consequência dessa paragem.', 'Tens seis bilhetes, um por tentativa. O ás vale 1, e carta igual conta como falhar.'] },
   { id: 'derby', grupo: 'Jogos de cartas', nome: 'Corrida de Ases', frase: 'Apostem num cavalo e gritem por ele', cor: '#2f9e5b', campo: '#c6ecd3', cara: 'feliz', prop: 'derby', joga: jogaDerby,
-    como: ['Há quatro cavalos, um por naipe. Cada pessoa aposta num.', 'As cartas saem sozinhas e fazem avançar o cavalo do naipe. Os obstáculos fazem recuar.', 'Quem acertar no vencedor manda beber. Quem apostou no mais atrasado bebe.'] },
+    como: ['Há quatro cavalos, um por naipe. Cada pessoa aposta num.', 'As cartas saem sozinhas e fazem avançar o cavalo do naipe. Os obstáculos fazem recuar.', 'O 1.º lugar manda beber e o 2.º safa-se. O 3.º bebe pouco e o 4.º leva o castigo grande.'] },
   { id: 'sete', grupo: 'Jogos de cartas', pontua: true, nome: 'Sete e Meio', frase: 'O clássico: chega perto, não rebentes', cor: '#d0246c', campo: '#fac9dc', cara: 'rico', prop: 'cartola', joga: jogaSete,
     como: ['Pede cartas, uma a uma, para chegar o mais perto possível de 7,5.', 'Do ás ao 7 valem o número. Valete, dama e rei valem meio ponto.', 'Se passares de 7,5, rebentas. A pior mão bebe e a melhor manda beber.'] },
   { id: 'braco', grupo: 'Competição', nome: 'Braço de Ferro', frase: 'Quem toca mais depressa empurra o outro', cor: '#ff7a1a', campo: '#ffdcbc', cara: 'forca', prop: 'bracos', joga: jogaBraco,
-    como: ['Duas pessoas, uma em cada ponta do telemóvel.', 'Toquem na vossa metade o mais depressa que conseguirem.', 'Quem empurrar a cor até ao lado do outro ganha. Quem perder, bebe.'] },
+    como: ['Duas pessoas, uma em cada ponta do telemóvel.', 'Toquem na vossa metade o mais depressa que conseguirem.', 'Quem empurrar a cor até ao lado do outro ganha. Quem perder bebe, mas menos se aguentar mais de 6 segundos.'] },
   { id: 'batata', grupo: 'Competição', nome: 'Batata Quente', frase: 'Diz uma palavra e passa antes do pum', cor: '#a8713a', campo: '#f0dabd', cara: 'medo', prop: 'pavio', joga: jogaBatata,
     como: ['Sai um tema, por exemplo “frutas”.', 'Diz uma palavra do tema, carrega no botão e passa o telemóvel. Não vale repetir.', 'Ninguém sabe quando rebenta. Quem o tiver na mão bebe.'] },
   { id: 'mosca', grupo: 'Competição', pontua: true, nome: 'Mosca na Sopa', frase: '15 segundos a esmagar moscas, sem vespas', cor: '#8a9a1f', campo: '#e6ebb4', cara: 'vesgo', prop: 'mosca', joga: jogaMosca,
