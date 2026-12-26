@@ -22,20 +22,20 @@ const zeros = () => ({ goles: 0, shots: 0, agua: 0, dados: 0, castigos: 0, log: 
 const outros = p => S.gente.filter(q => q !== p);
 
 /* ---------- doses ----------
-   nível 1 = castigo pequeno, 2 = grande. Acima de 3 shots (ou o equivalente
+   nível 1 = castigo pequeno, 2 = grande; goles fixa um número certo de goles. Acima de 3 shots (ou o equivalente
    em goles) numa hora, o barman troca por água. */
 const LIMITE = 3, HORA = 36e5;
 const recente = p => p.log.filter(([t]) => Date.now() - t < HORA).reduce((s, [, u]) => s + u, 0);
-function dose(p, nivel) {
+function dose(p, nivel, goles) {
   const shot = S.modo === 'shots' && nivel === 2;
-  const n = shot ? 1 : S.modo === 'shots' ? 2 : nivel === 2 ? 3 : 1;
+  const n = shot ? 1 : goles ? goles : S.modo === 'shots' ? 2 : nivel === 2 ? 3 : 1;
   const d = { shot, n, tipo: 'alcool' };
   if (p.semAlcool) d.tipo = 'sem';
   else if (recente(p) >= LIMITE) d.tipo = 'agua';
   return d;
 }
 const medida = d => (d.shot ? '1 shot' : d.n === 1 ? '1 gole' : d.n + ' goles') + ({ sem: ' sem álcool', agua: ' de água', alcool: '' })[d.tipo];
-const medidaNivel = n => medida(dose({ log: [] }, n));
+const medidaNivel = (n, goles) => medida(dose({ log: [] }, n, goles));
 function regista(p, d, s = 1) {
   if (d.tipo === 'agua') p.agua += s;
   else {
@@ -149,6 +149,7 @@ function ecra(html, { nivel = 13, cls = 'cena' } = {}) {
   r.setProperty('--licor', jogo ? jogo.cor : '#a30d24');
   r.setProperty('--texto', jogo ? 'var(--tinta)' : 'var(--branco)');
   r.setProperty('--nivel', nivel + '%');
+  $('meta[name=theme-color]').content = jogo ? jogo.campo : '#c8152f';
   app.innerHTML = (jogo ? `<header class="topo"><button class="ico" data-ir="bar" aria-label="Voltar ao bar">${ICO.voltar}</button><b>${jogo.nome}</b>${btSom()}</header>` : '') + (cls ? `<section class="${cls}">${html}</section>` : html);
   scrollTo(0, 0); app.focus({ preventScroll: true });
 }
@@ -157,12 +158,12 @@ function inunda(f, cor = jogo?.cor || '#a30d24') {
   if (ocupado) return;
   if (calmo) return f();
   ocupado = true; limpa();
-  const o = $('#onda'); o.style.setProperty('--cor', cor); ruido(.35, 700, .12);
+  const o = $('#onda'); o.style.visibility = 'visible'; o.style.setProperty('--cor', cor); ruido(.35, 700, .12);
   let feito = false;
   const meio = () => {
     if (feito) return; feito = true;
     ocupado = false; f();
-    o.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(115%)' }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.6)' });
+    o.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(115%)' }], { duration: 420, easing: 'cubic-bezier(.5,0,.8,.6)' }).onfinish = () => { if (!ocupado) o.style.visibility = ''; };
   };
   o.animate([{ transform: 'translateY(115%)' }, { transform: 'translateY(0)' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.4,1)' });
   setTimeout(meio, 290);
@@ -222,7 +223,7 @@ function bar() {
   <div class="fila">${S.gente.map(p => `<span class="chip" style="--c:${p.cor}"><i>${esc([...p.nome][0].toUpperCase())}</i>${esc(p.nome)}</span>`).join('')}<button class="b peq" data-ir="mesa">Mudar a mesa</button></div>
   <div><button class="b lim" data-ir="sorte">Escolhe tu por nós</button> <button class="b cla" data-ir="camp">Campeonato</button></div></div>
   ${GRUPOS.map(g => `<section class="zona"><h2>${g}</h2><nav class="prat" aria-label="${g}">${JOGOS.filter(j => j.grupo === g).map(j => `<button data-jogo="${j.id}">${copo(j)}<span><b>${j.nome}</b>${j.frase}</span></button>`).join('')}</nav></section>`).join('')}
-  <footer class="pe"><p>Ninguém é obrigado a beber: há sempre um castigo em alternativa. Ao fim de três shots numa hora, o barman passa a servir água. Se beberes, não conduzas.</p></footer>`, { cls: '' });
+  <footer class="pe"><p>Ninguém é obrigado a beber: há sempre um desafio em alternativa. Ao fim de três shots numa hora, o barman passa a servir água. Se beberes, não conduzas.</p></footer>`, { cls: '' });
 }
 
 function entra(j) {
@@ -236,11 +237,11 @@ function titulos() {
   const t = new Map(S.gente.map(p => [p, []]));
   const maior = (f, nome) => { const m = Math.max(0, ...S.gente.map(f)); const g = S.gente.filter(p => f(p) === m); if (m > 0 && g.length < S.gente.length) g.forEach(p => t.get(p).push(nome)); };
   maior(p => p.shots * 4 + p.goles, 'Esponja da noite');
-  maior(p => p.dados, 'Mão pesada'); maior(p => p.castigos, 'Artista de castigos'); maior(p => p.agua, 'Camelo');
+  maior(p => p.dados, 'Mão pesada'); maior(p => p.castigos, 'Sem medo de nada'); maior(p => p.agua, 'Camelo');
   if (S.rondas > 3) S.gente.filter(p => !p.shots && !p.goles).forEach(p => t.get(p).push('Alma santa'));
   return t;
 }
-const consumo = p => [[p.shots, 'shot', 'shots'], [p.goles, 'gole', 'goles'], [p.agua, 'água', 'águas'], [p.castigos, 'castigo', 'castigos'], [p.dados, 'mandado', 'mandados']]
+const consumo = p => [[p.shots, 'shot', 'shots'], [p.goles, 'gole', 'goles'], [p.agua, 'água', 'águas'], [p.castigos, 'desafio', 'desafios'], [p.dados, 'mandado', 'mandados']]
   .filter(x => x[0]).map(([n, s, pl]) => `${n} ${n === 1 ? s : pl}`).join(', ') || 'a seco';
 function conta() {
   jogo = null;
@@ -263,18 +264,40 @@ function conta() {
 }
 
 /* ---------- fim de ronda ---------- */
-// bebem: [{p, l}]   manda: {p, l} ou uma lista deles (essa pessoa escolhe quem bebe)
-function resultado({ h, x = '', bebem = [], manda, extra = '' }) {
+let desafios = [];
+function novoDesafio(p) {
+  if (!desafios.length) desafios = baralha(DESAFIOS);
+  const [t, s] = desafios.pop(), outro = um(outros(p));
+  return [t.replace(/\{b\}/g, () => esc(outro.nome)), s];
+}
+// desafia: pessoa que, além de beber, tem de cumprir um desafio
+// bebem: [{p, l, g}] (g = número certo de goles)   manda: {p, l} ou uma lista deles (essa pessoa escolhe quem bebe)
+function resultado({ h, x = '', bebem = [], manda, desafia, extra = '' }) {
   S.rondas++; guarda();
-  const linhas = bebem.map(b => ({ p: b.p, d: dose(b.p, b.l) })); const fila = [].concat(manda || []); let falta = fila.shift();
+  const linhas = bebem.map(b => ({ p: b.p, d: dose(b.p, b.l, b.g) }));
+  if (desafia) linhas.push({ p: desafia, des: novoDesafio(desafia), trocas: 1 }); const fila = [].concat(manda || []); let falta = fila.shift();
   const de = jogo.joga;
   ecra(`<h1 class="entra">${h}</h1>${x ? `<p>${x}</p>` : ''}${extra}<div class="bebe"></div><div id="manda"></div>
   <div class="fila meio"><button class="b" id="outra">Outra ronda</button><button class="b lim" id="muda">Outro jogo</button></div>`, { nivel: 24 });
   function pinta() {
-    $('.bebe').innerHTML = linhas.map((r, i) => `<div class="${r.ok ? 'feito' : ''}"><p><b>${esc(r.p.nome)}</b>${r.ok || medida(r.d) + (r.d.tipo === 'agua' ? '. O barman achou melhor.' : '')}</p>${r.ok ? '' : `<button class="b peq" data-b="${i}">Bebeu</button><button class="b peq cla" data-k="${i}" style="box-shadow:inset 0 0 0 3px var(--tinta)">Castigo</button>`}</div>`).join('');
+    $('.bebe').innerHTML = linhas.map((r, i) => {
+      if (r.ok) return `<div class="feito"><p><b>${esc(r.p.nome)}</b>${r.ok}</p></div>`;
+      if (r.des) return `<div class="desafio"><p><b>${esc(r.p.nome)}, cumpre</b>${r.des[0]}</p>${r.des[1] ? `<button class="b peq lim" data-s="${i}">Relógio: ${r.des[1]} s</button>` : ''}<button class="b peq" data-c="${i}">Cumpriu</button>${r.trocas ? `<button class="b peq cla fio" data-t="${i}">Trocar uma vez</button>` : ''}${r.d ? `<button class="b peq cla fio" data-b="${i}">Desiste e bebe ${medida(r.d)}</button>` : ''}<small>A mesa decide se valeu.</small></div>`;
+      return `<div><p><b>${esc(r.p.nome)}</b>${medida(r.d) + (r.d.tipo === 'agua' ? '. O barman achou melhor.' : '')}</p><button class="b peq" data-b="${i}">Bebeu</button><button class="b peq cla fio" data-k="${i}">Desafio</button></div>`;
+    }).join('');
     $('#manda').innerHTML = falta ? `<div class="papel"><p style="margin-bottom:10px"><b>${esc(falta.p.nome)}</b> manda beber:</p><div class="fila meio">${outros(falta.p).map(q => chip(q)).join('')}</div></div>` : '';
     $$('[data-b]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.b]; regista(r.p, r.d); r.ok = 'Já bebeu ' + medida(r.d) + '.'; sons.gole(); treme(40); pinta(); });
-    $$('[data-k]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.k]; r.p.castigos++; guarda(); r.ok = um(CASTIGOS); sons.toque(); pinta(); });
+    $$('[data-k]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.k]; r.des = novoDesafio(r.p); r.trocas = 1; sons.toque(); pinta(); });
+    $$('[data-t]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.t]; r.des = novoDesafio(r.p); r.trocas = 0; sons.toque(); pinta(); });
+    $$('[data-c]').forEach(b => b.onclick = () => { const r = linhas[b.dataset.c]; r.p.castigos++; guarda(); r.ok = 'Desafio cumprido. Respeito!'; sons.bom(); pinta(); });
+    $$('[data-s]').forEach(b => b.onclick = () => {
+      let t = linhas[b.dataset.s].des[1], ult = 0; b.disabled = true;
+      const stop = ciclo(dt => {
+        if (!b.isConnected) return stop();
+        t -= dt; const s = Math.ceil(t); if (s !== ult) { ult = s; b.textContent = `Faltam ${Math.max(0, s)} s`; if (s < 6) tom(600, .06); }
+        if (t <= 0) { stop(); b.textContent = 'Tempo! Outra vez?'; b.disabled = false; sons.bom(); treme([100, 60, 200]); }
+      });
+    });
     $$('#manda [data-p]').forEach(b => b.onclick = () => { const q = S.gente[b.dataset.p]; falta.p.dados++; guarda(); linhas.push({ p: q, d: dose(q, falta.l) }); falta = fila.shift(); sons.bom(); pinta(); });
   }
   pinta();

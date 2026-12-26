@@ -121,18 +121,32 @@ const TEMAS = [
   'Uma teoria da conspiração em que já acreditaste', 'A pior coisa que disseste com o microfone ligado', 'A tua cicatriz com melhor história',
 ];
 
-// Alternativas para quem não quer beber.
-const CASTIGOS = [
-  'Faz 10 agachamentos a contar em voz alta.', 'Fala como um locutor de rádio até à próxima ronda.',
-  'Deixa a mesa escolher-te uma alcunha para a noite.', 'Dança 15 segundos sem música.',
-  'Diz uma coisa bonita a cada pessoa da mesa.', 'Imita o teu professor mais odiado.',
-  'Troca de lugar com a pessoa à tua direita.', 'Conta uma piada. Se ninguém se rir, conta outra.',
-  'Canta o refrão que a mesa escolher.', 'Usa um guardanapo na cabeça durante duas rondas.',
-  'Faz de estátua até alguém se rir.', 'Põe a mesa a adivinhar um filme só com gestos.',
-  'Confessa a tua música secreta mais vergonhosa.', 'Fala sem a letra "a" durante uma ronda.',
-  'Faz a tua melhor imitação de um galo.', 'Levanta-te e apresenta-te como se fosses candidato a presidente.',
-  'Vai buscar água para toda a gente.', 'Narra o que a pessoa à tua esquerda está a pensar.',
-  'Fica com os braços no ar até à próxima ronda.', 'Diz o alfabeto ao contrário até onde conseguires.',
+// Desafios para quem não quer beber. O número é a duração em segundos (liga um relógio).
+// {b} é trocado por outra pessoa da mesa.
+const DESAFIOS = [
+  // físicos
+  ['Faz 20 agachamentos seguidos, sem parar.'], ['Faz 15 flexões. Com os joelhos no chão são 25.'],
+  ['Aguenta em prancha.', 45], ['Senta-te contra a parede, sem cadeira, com as pernas a 90 graus.', 60],
+  ['Fica num pé só com os olhos fechados. Se pousares o pé, recomeças.', 20], ['Aperta um cubo de gelo na mão fechada.', 30],
+  ['Fica com os braços esticados para os lados, com um copo cheio em cada mão.', 45], ['Faz 30 polichinelos a cantar o hino.'],
+  // coragem à mesa
+  ['Trinca uma rodela de limão e mastiga sem fazer careta.'], ['Come uma colher de mostarda ou de vinagre, à escolha da mesa.'],
+  ['Olha {b} nos olhos sem rir nem falar. Se te rires, recomeças.', 45], ['Deixa {b} fazer-te o penteado que quiser. Fica assim até ao fim da noite.'],
+  ['Deixa {b} desenhar-te uma coisa na cara. Só lavas no fim do jogo.'], ['Veste a camisola do avesso e de trás para a frente até ao fim da noite.'],
+  ['Canta uma música inteira escolhida pela mesa, de pé e em voz alta.'], ['Dança sozinho ou sozinha, no meio da sala, a música que a mesa escolher.', 60],
+  ['Faz um discurso sério de casamento para {b}, de pé.', 60], ['Vai à janela ou à porta e grita “eu amo a minha sogra!”.'],
+  ['Faz de criado de {b} durante as próximas três rondas: serves, limpas e obedeces.'], ['Entrega o telemóvel a {b} e só o recebes daqui a cinco rondas.'],
+  // telemóvel
+  ['Liga a um contacto escolhido pela mesa e canta-lhe os parabéns até ao fim.'], ['Manda um áudio a um familiar a dizer, muito a sério, que vais ser astronauta.'],
+  ['Publica uma story com a pior selfie que {b} te conseguir tirar. Fica lá uma hora.'], ['Manda “precisamos de falar” a um contacto escolhido pela mesa e espera cinco minutos para explicar.'],
+  ['Muda a tua foto de perfil para uma escolhida pela mesa até amanhã.'], ['Mostra as últimas cinco fotos da tua galeria, sem apagar nenhuma.'],
+  ['Lê em voz alta a última mensagem que mandaste, seja a quem for.'], ['Mostra o teu histórico de pesquisas de hoje.'],
+  ['Mostra o teu tempo de ecrã desta semana e explica a aplicação que ficou em primeiro.'], ['Liga a um amigo que não esteja aqui e convence-o de que vais casar amanhã. Tens de aguentar a conversa.', 60],
+  // verdades
+  ['Conta uma coisa tua que ninguém nesta mesa sabe. A mesa decide se é boa.'], ['Diz a {b} uma verdade que nunca lhe disseste.'],
+  ['Diz o nome da última pessoa por quem tiveste um fraquinho.'], ['Conta a maior vergonha que já passaste, com todos os pormenores.'],
+  ['Diz o maior defeito de cada pessoa da mesa, uma a uma.'], ['Confessa a última mentira que contaste e a quem.'],
+  ['Escolhe quem levavas desta mesa para uma ilha deserta e quem deixavas para trás. Explica porquê.'], ['Responde com a verdade a três perguntas da mesa, sem fugir a nenhuma.'],
 ];
 
 // Duelo: palavras-armadilha. Só "Bebe!" é a verdadeira.

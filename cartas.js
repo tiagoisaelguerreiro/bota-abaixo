@@ -11,37 +11,48 @@ const baralho52 = (fica = () => true) => baralha(NAIPE.flatMap((_, n) => Array.f
 const cartaJ = c => c ? `<div class="jc" style="--n:${NAIPE[c.n].c}" role="img" aria-label="${VALOR(c.v)} de ${NAIPE[c.n].n}"><b>${curto(c.v)}</b>${NAIPE[c.n].svg}</div>` : '<div class="jc costas"></div>';
 const viraCarta = () => { ruido(.1, 3200, .3); treme(12); };
 
-/* ---------- Elétrico 28 ---------- */
+/* ---------- Elétrico 28 ----------
+   Sobe-se de paragem a adivinhar cartas. Quanto mais longe, menor a consequência.
+   Quem falha desce uma paragem. Pode sair-se a qualquer momento. */
+const BILHETES = 6;
 const PARAGENS = [
-  { p: 'Sais e não bebes', q: () => 'A próxima carta é vermelha ou preta?', o: () => [['Vermelha', c => c.n < 2], ['Preta', c => c.n > 1]] },
-  { p: 'Sais e mandas goles', q: m => `É maior ou menor do que ${curto(m[0].v)}?`, o: m => [['Maior', c => c.v > m[0].v], ['Menor', c => c.v < m[0].v]] },
-  { p: 'Sais e mandas o castigo grande', q: m => { const [a, b] = [m[0].v, m[1].v].sort((x, y) => x - y); return `Fica entre ${curto(a)} e ${curto(b)}, ou fora?`; },
-    o: m => { const [a, b] = [m[0].v, m[1].v].sort((x, y) => x - y); return [['Entre', c => c.v > a && c.v < b], ['Fora', c => c.v < a || c.v > b]]; } },
-  { p: 'Bebe a mesa toda', q: () => 'Última paragem: qual é o naipe?', o: () => NAIPE.map((n, i) => [n.svg + n.n, c => c.n === i]) },
+  { t: () => `${medidaNivel(2)} e um desafio`, r: p => ({ bebem: [{ p, l: 2 }], desafia: p }) },
+  { t: () => medidaNivel(2), r: p => ({ bebem: [{ p, l: 2 }] }) },
+  { t: () => medidaNivel(1, 2), r: p => ({ bebem: [{ p, l: 1, g: 2 }] }) },
+  { t: () => medidaNivel(1, 1), r: p => ({ bebem: [{ p, l: 1, g: 1 }] }) },
+  { t: () => 'Não bebes', r: () => ({}) },
+  { t: () => `Mandas beber ${medidaNivel(2)}`, r: p => ({ manda: { p, l: 2 } }) },
 ];
+const COR = { q: () => 'A próxima carta é vermelha ou preta?', o: () => [['Vermelha', c => c.n < 2], ['Preta', c => c.n > 1]] };
+const extremos = m => m.slice(-2).map(c => c.v).sort((x, y) => x - y);
+// Pergunta para subir a partir de cada paragem. m = cartas já viradas.
+const PERGUNTAS = [COR, COR,
+  { q: m => `A próxima é maior ou menor do que ${curto(m.at(-1).v)}?`, o: m => [['Maior', c => c.v > m.at(-1).v], ['Menor', c => c.v < m.at(-1).v]] },
+  { q: m => `A próxima fica entre ${extremos(m).map(curto).join(' e ')}, ou fora?`, o: m => { const [a, b] = extremos(m); return [['Entre', c => c.v > a && c.v < b], ['Fora', c => c.v < a || c.v > b]]; } },
+  { q: () => 'Qual é o naipe da próxima?', o: () => NAIPE.map((n, i) => [n.svg + n.n, c => c.n === i]) },
+];
+const ELETRICO = '<svg viewBox="16 -10 88 50" aria-hidden="true">' + PROPS.eletrico[1] + '</svg>';
 function jogaEletrico() {
-  const p = rodaVez('eletrico'), monte = baralho52(), mesaC = []; let parado = false;
-  const pinta = (msg, botoes) => {
-    ecra(`<h1>${nomeDe(p)} vai no 28</h1><div class="linha28">${PARAGENS.map((s, i) => `<div class="${i < mesaC.length ? 'ja' : i === mesaC.length ? 'agora' : ''}">${cartaJ(mesaC[i])}<small>${s.p}</small></div>`).join('')}</div>
-    <p id="diz" role="status"><b>${msg}</b></p><div class="fila meio" id="op">${botoes}</div>`, { nivel: 10 + mesaC.length * 5 });
-  };
-  const pergunta = () => {
-    const s = PARAGENS[mesaC.length], ops = s.o(mesaC);
-    pinta(s.q(mesaC), ops.map(([t], i) => `<button class="b ${i % 2 ? 'cla' : ''}" data-o="${i}">${t}</button>`).join(''));
+  const p = rodaVez('eletrico'), monte = baralho52(), saidas = []; let pos = 1, bilhetes = BILHETES;
+  const sai = () => resultado({ h: pos === 5 ? `${nomeDe(p)} chegou ao fim da linha` : `${nomeDe(p)} saiu do elétrico`, x: ['Pior era impossível: shot e desafio.', 'Ficou onde começou.', 'Meio caminho andado.', 'Faltava só um bocadinho.', 'Chegou longe e não bebe nada.', 'A viagem perfeita. Agora escolhe a vítima.'][pos], ...PARAGENS[pos].r(p) });
+  const pinta = (msg = 'Acerta e sobes. Falha e desces.', tipo = '') => {
+    const acabou = pos === 5 || !bilhetes, g = PERGUNTAS[pos], ops = acabou ? [] : g.o(saidas);
+    ecra(`<h1>${nomeDe(p)} vai no 28</h1>
+    <ol class="rota">${PARAGENS.map((s, i) => `<li class="${i === pos ? 'aqui' : ''}" ${i === pos ? 'aria-current="step"' : ''}><i>${i === pos ? ELETRICO : ''}</i><span>${s.t()}</span></li>`).reverse().join('')}</ol>
+    <div class="viradas">${saidas.length ? saidas.slice(-3).map(cartaJ).join('') : cartaJ()}<p role="status" class="${tipo}"><b>${msg}</b><br>${bilhetes ? `${bilhetes} ${bilhetes === 1 ? 'bilhete' : 'bilhetes'} por usar` : 'Acabaram os bilhetes'}</p></div>
+    ${acabou ? '' : `<h2>${g.q(saidas)}</h2><div class="fila meio" id="op">${ops.map(([t], i) => `<button class="b" data-o="${i}" disabled>${t}</button>`).join('')}</div><button class="b cla" id="sai" disabled>Sair aqui: ${PARAGENS[pos].t().toLowerCase()}</button>`}`, { nivel: 6 });
+    if (acabou) return depois(sai, 1700);
+    // Pausa curta, para um toque a dobrar não responder à pergunta seguinte.
+    depois(() => $$('.cena button').forEach(b => { b.disabled = false; }), saidas.length ? 500 : 0);
     $$('[data-o]').forEach(b => b.onclick = () => {
-      if (parado) return; const c = monte.pop(), certo = ops[b.dataset.o][1](c), n = mesaC.push(c); viraCarta();
-      if (!certo) {
-        parado = true; pinta('Falhaste a paragem!', ''); sons.mau(); treme([80, 40, 160]);
-        return depois(() => resultado({ h: `${nomeDe(p)} caiu do elétrico`, x: `Saiu ${VALOR(c.v)} de ${NAIPE[c.n].n}. ${n > 2 ? 'Quanto mais longe, maior a queda.' : 'Foi logo no início da viagem.'}`, bebem: [{ p, l: n > 2 ? 2 : 1 }] }), 1500);
-      }
-      sons.bom();
-      if (n === 4) { parado = true; pinta('Fim da linha!', ''); return depois(() => resultado({ h: `${nomeDe(p)} chegou ao fim da linha`, x: 'Quatro em quatro. Bebe a mesa toda.', bebem: outros(p).map(q => ({ p: q, l: 1 })) }), 1500); }
-      pinta('Certo! Continuas a viagem ou sais já?', `<button class="b" id="mais">Continuar</button><button class="b cla" id="sai">${['Sair sem beber', 'Sair e mandar goles', 'Sair e mandar o castigo grande'][n - 1]}</button>`);
-      carrega('#mais', pergunta);
-      carrega('#sai', () => resultado({ h: `${nomeDe(p)} saiu na paragem ${n}`, x: n === 1 ? 'Jogou pelo seguro. Ninguém bebe.' : 'Saiu a tempo e com direito a castigar.', manda: n > 1 ? { p, l: n - 1 } : null }));
+      const c = monte.pop(), certo = ops[b.dataset.o][1](c); saidas.push(c); bilhetes--; viraCarta();
+      const antes = pos; pos = Math.max(0, Math.min(5, pos + (certo ? 1 : -1)));
+      certo ? sons.bom() : (sons.mau(), treme([80, 40, 120]));
+      pinta(certo ? 'Certo! Sobes uma paragem.' : antes ? 'Falhaste. Desces uma paragem.' : 'Falhaste. Pior do que isto não há.', certo ? 'sim' : 'nao');
     });
+    carrega('#sai', sai);
   };
-  pergunta();
+  pinta();
 }
 
 /* ---------- Grande Prémio dos Ases ---------- */
