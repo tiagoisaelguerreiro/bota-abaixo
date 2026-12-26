@@ -36,7 +36,7 @@ const CARTAS = [
   { t: 'Maldição', h: 'Só a sussurrar', x: '{a} só pode falar baixinho.', q: '{a}, sempre que falar alto', d: 1, r: 5 },
   { t: 'Maldição', h: 'Relato de futebol', x: '{a} relata, como na rádio, tudo o que {b} fizer.', q: '{a}, se parar de relatar', e: '“{b} pega no copo, vai rematar…”', d: 1, r: 2 },
   { t: 'Maldição', h: 'Falar a rimar', x: 'Tudo o que {a} disser tem de rimar.', q: '{a}, quando não rimar', e: '“passa-me o pão, meu irmão”', d: 1, r: 4 },
-  { t: 'Maldição', h: 'Empregado de mesa', x: '{a} tem de servir {b} sempre que o copo ficar vazio, com o que {b} pedir.', q: '{a}, quando se esquecer', d: 1, r: 8 },
+  { t: 'Maldição', h: 'Empregado de mesa', x: '{a} tem de encher o copo de {b} sempre que ele ficar vazio.', q: '{a}, quando se esquecer', d: 1, r: 8 },
   { t: 'Maldição', h: 'Proibido rir', x: '{a} não pode rir nem sorrir. Os outros podem fazer de tudo para o conseguir.', q: '{a}, sempre que se rir', d: 1, r: 5 },
   { t: 'Maldição', h: 'Sotaque obrigatório', x: '{b} escolhe um sotaque. {a} tem de falar assim.', q: '{a}, sempre que se esquecer', e: 'alentejano, brasileiro, francês a falar português', d: 1, r: 6 },
 
@@ -87,7 +87,7 @@ const CARTAS = [
   { t: 'Desafio', h: 'Chamada às cegas', x: '{b} escolhe um contacto no telemóvel de {a}. {a} liga e canta os parabéns até ao fim.', q: '{a}, se recusar', d: 2 },
   { t: 'Desafio', h: 'Prancha', x: '{a} vai para o chão e aguenta em prancha durante 45 segundos.', q: '{a}, se cair antes do tempo', s: 45, d: 2 },
   { t: 'Desafio', h: 'Verdade ou copo', x: 'A mesa combina uma pergunta difícil. {a} tem de responder com a verdade.', q: '{a}, se não responder', d: 2 },
-  { t: 'Desafio', h: 'Álbum de memórias', x: '{a} escolhe uma foto antiga sua, mostra-a à mesa e conta a história.', q: '{a}, se recusar', d: 2 },
+  { t: 'Desafio', h: 'A última fotografia', x: '{a} mostra à mesa a última foto do seu telemóvel e explica-a.', q: '{a}, se recusar', d: 2 },
   { t: 'Desafio', h: 'Story nas mãos de {b}', x: '{b} tira uma foto a {a} e escreve a legenda. {a} publica-a numa story durante uma hora.', q: '{a}, se recusar', d: 2 },
   { t: 'Desafio', h: 'Cara de limão', x: '{a} trinca uma rodela de limão e mastiga.', q: '{a}, se fizer careta ou recusar', d: 1 },
   { t: 'Desafio', h: 'Cadeira invisível', x: '{a} senta-se contra a parede, sem cadeira, durante um minuto.', q: '{a}, se cair antes do tempo', s: 60, d: 2 },
@@ -136,18 +136,31 @@ const DESAFIOS = [
   ['Deixa {b} desenhar-te uma coisa na cara. Só lavas no fim do jogo.'], ['Veste a camisola do avesso e de trás para a frente até ao fim da noite.'],
   ['Canta uma música inteira escolhida pela mesa, de pé e em voz alta.'], ['Dança sozinho ou sozinha, no meio da sala, a música que a mesa escolher.', 60],
   ['Faz um discurso sério de casamento para {b}, de pé.', 60], ['Vai à janela ou à porta e grita “eu amo a minha sogra!”.'],
-  ['Serve as bebidas a toda a mesa durante as próximas três rondas.'], ['Deixa o telemóvel no meio da mesa, virado para baixo, durante três rondas. Só lhe pegas se for mesmo preciso.'],
+  ['Faz de criado de {b} durante as próximas três rondas: serves, limpas e obedeces.'], ['Entrega o telemóvel a {b} e só o recebes daqui a cinco rondas.'],
   // telemóvel
   ['Liga a um contacto escolhido pela mesa e canta-lhe os parabéns até ao fim.'], ['Manda um áudio a um familiar a dizer, muito a sério, que vais ser astronauta.'],
-  ['Publica uma story com a pior selfie que {b} te conseguir tirar. Fica lá uma hora.'], ['Manda a um amigo à tua escolha um áudio teu a cantar o refrão da tua música preferida.'],
-  ['Muda a tua foto de perfil para uma escolhida pela mesa até amanhã.'], ['Escolhe a foto tua mais embaraçosa que tiveres no telemóvel e mostra-a à mesa.'],
-  ['Escolhe uma mensagem tua e lê-a em voz alta, como se fosses pivô do telejornal.'], ['Mostra o teu histórico de pesquisas de hoje.'],
+  ['Publica uma story com a pior selfie que {b} te conseguir tirar. Fica lá uma hora.'], ['Manda “precisamos de falar” a um contacto escolhido pela mesa e espera cinco minutos para explicar.'],
+  ['Muda a tua foto de perfil para uma escolhida pela mesa até amanhã.'], ['Mostra as últimas cinco fotos da tua galeria, sem apagar nenhuma.'],
+  ['Lê em voz alta a última mensagem que mandaste, seja a quem for.'], ['Mostra o teu histórico de pesquisas de hoje.'],
   ['Mostra o teu tempo de ecrã desta semana e explica a aplicação que ficou em primeiro.'], ['Liga a um amigo que não esteja aqui e convence-o de que vais casar amanhã. Tens de aguentar a conversa.', 60],
   // verdades
   ['Conta uma coisa tua que ninguém nesta mesa sabe. A mesa decide se é boa.'], ['Diz a {b} uma verdade que nunca lhe disseste.'],
   ['Diz o nome da última pessoa por quem tiveste um fraquinho.'], ['Conta a maior vergonha que já passaste, com todos os pormenores.'],
   ['Diz o maior defeito de cada pessoa da mesa, uma a uma.'], ['Confessa a última mentira que contaste e a quem.'],
   ['Escolhe quem levavas desta mesa para uma ilha deserta e quem deixavas para trás. Explica porquê.'], ['Responde com a verdade a três perguntas da mesa, sem fugir a nenhuma.'],
+  // os mais puxados
+  ['Deixa {b} escrever uma mensagem no teu telemóvel e manda-a, tal como está, a um contacto escolhido pela mesa.'],
+  ['Manda agora mesmo “estava a pensar em ti” ao teu último fraquinho.'],
+  ['Mostra à mesa a lista das tuas conversas mais recentes, sem esconder nenhuma.', 20],
+  ['Deixa a mesa escolher e escrever a tua próxima story. Fica publicada até amanhã.'],
+  ['Mete um cubo de gelo dentro da camisola e aguenta sem o tirar.', 30],
+  ['Come uma colher da mistura que a mesa inventar na cozinha, só com coisas de comer.'],
+  ['Faz uma dança sensual a uma cadeira, com a música que a mesa escolher.', 45],
+  ['Declara-te a {b}, de joelhos e a olhar nos olhos, como se fosse a sério.', 45],
+  ['Troca a camisola, o casaco ou os sapatos com {b} até ao fim da noite.'],
+  ['A mesa dá-te três nomes. Diz quem beijavas, com quem casavas e quem bloqueavas.'],
+  ['Faz 15 burpees. A mesa conta em voz alta e os mal feitos não valem.'],
+  ['Liga a um familiar em alta voz e diz que gastaste o ordenado todo num cavalo. Só podes desmentir no fim.', 60],
 ];
 
 // Duelo: palavras-armadilha. Só "Bebe!" é a verdadeira.
