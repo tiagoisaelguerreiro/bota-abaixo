@@ -15,8 +15,8 @@ function jogaBraco() {
       // Passados uns segundos cada toque vale mais, para ninguém ficar preso no empate.
       pos += (k ? -1 : 1) * (1.6 + t * .12); i.style.height = pos + '%'; tom(200 + Math.abs(pos - 50) * 9, .04, 'triangle', .12); treme(6);
       if (pos > 8 && pos < 92) return;
-      vivo = false; const [v, d] = pos > 50 ? [a, b] : [b, a]; i.style.height = pos > 50 ? '100%' : '0%'; pos > 50 ? diz('Ganhaste!', 'Ao chão') : diz('Ao chão', 'Ganhaste!'); sons.bom(); treme([60, 40, 160]);
-      depois(() => resultado({ h: `${nomeDe(v)} tem mais braço`, x: `${nomeDe(d)} aguentou ${Math.max(1, Math.round(t))} ${Math.round(t) > 1 ? 'segundos' : 'segundo'}. ${t > 6 ? 'Deu luta, por isso bebe menos.' : 'Caiu depressa, paga por inteiro.'}`, bebem: [t > 6 ? { p: d, l: 1, g: 2 } : { p: d, l: 2 }], desforra }), 1500);
+      vivo = false; const [v, d] = pos > 50 ? [a, b] : [b, a]; i.style.height = pos > 50 ? '100%' : '0%'; pos > 50 ? diz('Ganhaste!', 'Perdeste') : diz('Perdeste', 'Ganhaste!'); sons.bom(); treme([60, 40, 160]);
+      depois(() => resultado({ h: `${nomeDe(v)} ganhou o braço de ferro`, x: `${nomeDe(d)} aguentou ${Math.max(1, Math.round(t))} ${Math.round(t) > 1 ? 'segundos' : 'segundo'}. ${t > 6 ? 'Como deu luta, bebe menos.' : 'Perdeu depressa, leva o castigo grande.'}`, bebem: [t > 6 ? { p: d, l: 1, g: 2 } : { p: d, l: 2 }], desforra }), 1500);
     };
     lados.forEach((l, k) => l.addEventListener('pointerdown', e => { e.preventDefault(); toca(k); }));
     const tecla = e => { const k = ['a', 'l'].indexOf(e.key.toLowerCase()); if (k >= 0 && !e.repeat) toca(k); };
@@ -30,7 +30,7 @@ function jogaBatata() {
   const ordem = baralha(S.gente); let vez = 0, tema;
   const novo = () => {
     if (!categorias.length) categorias = baralha(CATEGORIAS); tema = categorias.pop();
-    ecra(`<p>O tema é</p><h1>${tema[0]}</h1><p>Por exemplo: ${tema[1]}.</p><div class="boneco">${copo(jogo)}</div><p>Começa ${nomeDe(ordem[0])}. Diz uma palavra do tema, carrega no botão e passa o telemóvel. Não vale repetir.</p><button class="b g" id="ja">Acender o pavio</button><button class="b cla" id="outro">Outro tema</button>`);
+    ecra(`<p>O tema é</p><h1>${tema[0]}</h1><p>Por exemplo: ${tema[1]}.</p><div class="boneco">${copo(jogo)}</div><p>Começa ${nomeDe(ordem[0])}. Diz uma palavra do tema, carrega no botão e passa o telemóvel. Não vale repetir.</p><button class="b g" id="ja">Começar</button><button class="b cla" id="outro">Outro tema</button>`);
     carrega('#ja', arde); carrega('#outro', novo);
   };
   function arde() {
@@ -44,7 +44,7 @@ function jogaBatata() {
       if (tic < 0) { tom(700, .04, 'square', .1); $('.batata').style.transform = `rotate(${(Math.random() - .5) * (6 + f * 20)}deg) scale(${1 + f * .15})`; tic = .75 - f * .55; }
       if (t >= total) {
         limpa(); bt.disabled = true; sons.pop(); treme([100, 40, 250]); $('#quem').textContent = 'Pum!'; document.documentElement.style.setProperty('--nivel', '75%');
-        const p = ordem[vez]; depois(() => resultado({ h: `Rebentou nas mãos de ${nomeDe(p)}`, x: `A mesa aguentou ${n} ${n === 1 ? 'palavra' : 'palavras'}.`, bebem: [{ p, l: 2 }] }), 1300);
+        const p = ordem[vez]; depois(() => resultado({ h: `Rebentou nas mãos de ${nomeDe(p)}`, x: n ? `Disseram ${n} ${n === 1 ? 'palavra' : 'palavras'} antes de rebentar.` : 'Ninguém chegou a dizer uma palavra.', bebem: [{ p, l: 2 }] }), 1300);
       }
     });
   }
@@ -57,7 +57,7 @@ const VESPA = '<svg viewBox="0 0 60 60" aria-hidden="true"><ellipse cx="17" cy="
 function jogaMosca() {
   const DUR = 15;
   turnos({
-    dica: `Tens ${DUR} segundos para esmagar moscas. As vespas amarelas às riscas tiram 2 pontos.`, fmt: (v, c) => c ? String(v) : `${v} ${v === 1 ? 'ponto' : 'pontos'}`, recorde: true,
+    dica: `Tens ${DUR} segundos. Toca nas moscas pretas: valem 1 ponto. Não toques nas vespas amarelas: tiram 2.`, fmt: (v, c) => c ? String(v) : `${v} ${v === 1 ? 'ponto' : 'pontos'}`, recorde: true,
     joga: (p, acaba) => {
       let t = DUR, pts = 0, prox = 0, n = 0;
       ecra(`<div class="fila meio"><h2>${nomeDe(p)}</h2><h2 id="pts">0</h2></div><div class="tempo"><i></i></div><div class="sopa"></div>`, { nivel: 6 });
@@ -85,7 +85,7 @@ const TINTAS = [['Vermelho', '#ff6a5a'], ['Azul', '#6ab4ff'], ['Verde', '#62d862
 function jogaOlhos() {
   const DUR = 20;
   turnos({
-    dica: `${DUR} segundos. Umas vezes conta a cor das letras, outras vezes a palavra escrita. Lê bem a ordem em cima.`, fmt: (v, c) => c ? String(v) : `${v} ${v === 1 ? 'ponto' : 'pontos'}`, recorde: true,
+    dica: `Tens ${DUR} segundos. Umas vezes tocas na cor das letras, outras vezes na palavra escrita. A ordem está em cima e vai mudando.`, fmt: (v, c) => c ? String(v) : `${v} ${v === 1 ? 'ponto' : 'pontos'}`, recorde: true,
     joga: (p, acaba) => {
       let t = DUR, pts = 0, n = 0, pal, tin, modo, preso = false;
       ecra(`<div class="fila meio"><h2>${nomeDe(p)}</h2><h2 id="pts">0</h2></div><div class="tempo"><i></i></div><p id="ordem" role="status"></p><div class="letreiro"></div><div class="tintas">${TINTAS.map(([nm, c], i) => `<button data-t="${i}" style="--c:${c}">${nm}</button>`).join('')}</div>`);
@@ -112,10 +112,10 @@ function jogaOlhos() {
 function jogaTorre() {
   const ALT = 34;
   turnos({
-    dica: 'Toca no ecrã para largar o andar em cima da torre. O que ficar de fora cai, e o próximo é mais estreito.', fmt: (v, c) => c ? String(v) : `${v} ${v === 1 ? 'andar' : 'andares'}`, recorde: true,
+    dica: 'Toca no ecrã para largar o bloco em cima da torre. O que ficar de fora cai, e o bloco seguinte é mais estreito. Se falhares a torre, acabou.', fmt: (v, c) => c ? String(v) : `${v} ${v === 1 ? 'bloco' : 'blocos'}`, recorde: true,
     joga: (p, acaba) => {
       let base = { x: 25, w: 50 }, n = 0, x = 0, dir = 1, morto = false;
-      ecra(`<div class="fila meio"><h2>${nomeDe(p)}</h2><h2 id="pts">0</h2></div><button class="torre" aria-label="Largar o andar"><div></div></button>`, { nivel: 5 });
+      ecra(`<div class="fila meio"><h2>${nomeDe(p)}</h2><h2 id="pts">0</h2></div><button class="torre" aria-label="Largar o bloco"><div></div></button>`, { nivel: 5 });
       const area = $('.torre'), pilha = $('.torre div');
       const bloco = (x, w, y, c) => { const i = document.createElement('i'); i.style.cssText = `left:${x}%;width:${w}%;bottom:${y * ALT}px;--c:${c}`; pilha.append(i); return i; };
       bloco(base.x, base.w, 0, '#2b0610'); let vivo = bloco(0, base.w, 1, CORES[0]);
