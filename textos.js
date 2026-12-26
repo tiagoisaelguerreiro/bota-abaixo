@@ -165,7 +165,7 @@ const DESAFIOS = [
   ['Enche a boca de água enquanto {b} tenta fazer-te rir. Se cuspires, limpas e recomeças.', 30],
   ['Aguenta as cócegas de {b} sem rir. Se te rires, {b} tem direito a mais 20 segundos.', 20],
   ['De olhos vendados, dá a {b} uma colher de iogurte ou de outra coisa mole. Se sujares {b}, {b} suja-te a ti.'],
-  ['Faz braço de ferro com {b}. Se perderes, serves {b} durante duas rondas.'],
+  ['Faz braço de ferro com {b}. Se perderes, ficas a ser o empregado de {b} durante duas rondas: enches-lhe o copo e vais buscar o que {b} pedir.'],
   ['Fica de mão dada com {b} durante duas rondas. Quem largar primeiro faz dez flexões.'],
   ['Dança um slow com {b}, sem música e sem tirarem os olhos um do outro.', 45],
   ['Canta uma serenata a {b}, de joelhos, com o nome de {b} em todos os versos.', 45],
